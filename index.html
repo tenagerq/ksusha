@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0614">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Для тебя">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Для тебя</title>
+<style>
+  :root { --gold:#ffd9a0; --rose:#ff8fb8; --ink:#1d0b26; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0a0614; position:fixed; top:0; left:0; }
+  body {
+    font-family:Georgia,"Times New Roman",serif; color:#fff;
+    -webkit-user-select:none; user-select:none; touch-action:manipulation; -webkit-text-size-adjust:100%;
+  }
+  #bg {
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    background:
+      radial-gradient(ellipse at 18% 12%, rgba(130,70,185,.55), transparent 55%),
+      radial-gradient(ellipse at 88% 88%, rgba(255,110,165,.33), transparent 52%),
+      radial-gradient(ellipse at 50% 50%, rgba(40,20,80,.5), transparent 70%),
+      #0a0614;
+  }
+  canvas { position:fixed; top:0; left:0; width:100%; height:100%; }
+
+  .scene {
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    padding:24px 24px calc(24px + env(safe-area-inset-bottom));
+    opacity:0; visibility:hidden; pointer-events:none;
+    transition:opacity .9s ease, visibility .9s;
+  }
+  .scene.on { opacity:1; visibility:visible; pointer-events:auto; }
+
+  .eyebrow { letter-spacing:.38em; text-transform:uppercase; font-size:13px; color:var(--gold); opacity:.85; }
+  h1 {
+    margin:14px 0 18px; font-style:italic; font-weight:400; line-height:1.05;
+    font-size:clamp(46px,13vw,110px);
+    background:linear-gradient(100deg,#fff 0%,var(--gold) 35%,var(--rose) 70%,#fff 100%);
+    background-size:220% 100%;
+    -webkit-background-clip:text; background-clip:text;
+    -webkit-text-fill-color:transparent; color:transparent;
+    animation:shine 7s linear infinite;
+    filter:drop-shadow(0 0 22px rgba(255,160,200,.35));
+    padding:0 .08em;
+  }
+  h2 { font-style:italic; font-weight:400; font-size:clamp(28px,7vw,48px); margin-bottom:12px; color:var(--gold); }
+  .sub { max-width:520px; font-size:clamp(16px,3.8vw,20px); line-height:1.6; color:#f2e4ff; opacity:.9; margin-bottom:30px; }
+
+  .btn {
+    font-family:inherit; font-size:17px; font-weight:700; letter-spacing:.04em;
+    padding:15px 38px; border:0; border-radius:999px; cursor:pointer; color:var(--ink);
+    background:linear-gradient(135deg,var(--rose),var(--gold));
+    box-shadow:0 10px 34px rgba(255,130,180,.4), inset 0 1px 0 rgba(255,255,255,.5);
+    transition:transform .2s, opacity .6s;
+  }
+  .btn:active { transform:scale(.96); }
+  .ghost { background:transparent; color:var(--gold); border:1px solid rgba(255,217,160,.55); box-shadow:none; font-weight:400; }
+
+  .rise { opacity:0; }
+  .scene.on .rise { animation:rise 1s cubic-bezier(.2,.8,.2,1) forwards; }
+
+  /* Сцена 1 */
+  .hint { position:absolute; left:0; right:0; top:calc(6% + env(safe-area-inset-top)); padding:0 24px; font-size:15px; letter-spacing:.06em; color:var(--gold); opacity:.85; }
+  .cap {
+    position:absolute; left:0; right:0; bottom:calc(19% + env(safe-area-inset-bottom)); padding:0 28px;
+    font-size:clamp(19px,4.8vw,28px); font-style:italic; line-height:1.4; min-height:2.8em;
+    opacity:0; transition:opacity .7s; text-shadow:0 0 18px rgba(255,150,200,.6);
+  }
+  .cap.show { opacity:1; }
+  .abs-btn { position:absolute; left:50%; margin-left:-95px; width:190px; bottom:calc(7% + env(safe-area-inset-bottom)); opacity:0; pointer-events:none; }
+  .abs-btn.vis { opacity:1; pointer-events:auto; }
+
+  /* Сцена 2 */
+  .wish-input {
+    width:min(420px,86vw); padding:15px 18px; margin-bottom:20px; font:inherit; font-size:17px; /* 17px, чтобы iPhone не приближал */
+    color:#fff; background:rgba(255,255,255,.08); border:1px solid rgba(255,217,160,.5); border-radius:14px; outline:none;
+    -webkit-user-select:text; user-select:text; text-align:center;
+  }
+  .wish-input::placeholder { color:rgba(255,255,255,.45); }
+  .wish-input:focus { border-color:var(--rose); box-shadow:0 0 0 3px rgba(255,143,184,.25); }
+  #form { display:flex; flex-direction:column; align-items:center; transition:opacity .6s; }
+  #form.gone { opacity:0; pointer-events:none; }
+
+  .lanWrap { position:fixed; left:50%; bottom:-230px; margin-left:-65px; width:130px; opacity:0; z-index:4; pointer-events:none; }
+  .lanWrap.fly { animation:lrise 10s cubic-bezier(.3,.1,.55,1) forwards; }
+  .lantern {
+    width:130px; height:160px; padding:16px; display:flex; align-items:center; justify-content:center;
+    border-radius:46% 46% 36% 36% / 42% 42% 28% 28%;
+    background:radial-gradient(circle at 50% 72%, #fff6cf, #ffb862 52%, #e96a3c);
+    box-shadow:0 0 70px 24px rgba(255,170,95,.55), 0 0 160px 60px rgba(255,120,80,.25);
+    color:#4a1a0e; font-size:14px; line-height:1.25; word-break:break-word; overflow:hidden;
+    transform-origin:50% 0; animation:sway 3.2s ease-in-out infinite alternate;
+  }
+
+  /* Сцена 3 */
+  #s3 { justify-content:flex-end; padding-bottom:calc(5% + env(safe-area-inset-bottom)); }
+  .ftitle { font-style:italic; font-size:clamp(28px,7vw,48px); color:var(--gold); margin-bottom:10px; text-shadow:0 0 24px rgba(255,160,200,.5); }
+  .ftext { max-width:560px; font-size:clamp(16px,3.9vw,21px); line-height:1.6; min-height:7.4em; color:#f6e9ff; }
+  .ftext::after { content:"|"; margin-left:2px; color:var(--gold); animation:blink 1s steps(1) infinite; }
+  .sign { margin:8px 0 18px; font-style:italic; font-size:19px; color:var(--rose); opacity:0; transition:opacity 1s; }
+  .sign.vis { opacity:1; }
+
+  /* Сцена с фото (полароиды) */
+  .pstage { position:relative; width:min(300px,76vw); margin:10px 0 18px; cursor:pointer; }
+  .pstage::before { content:""; display:block; padding-top:128%; }
+  .polaroid {
+    position:absolute; top:0; left:0; width:100%; height:100%; padding:12px 12px 0; border-radius:6px;
+    background:#fdf7f0; box-shadow:0 18px 44px rgba(0,0,0,.55); display:flex; flex-direction:column;
+    transition:transform .8s cubic-bezier(.2,.8,.2,1), opacity .8s;
+  }
+  .polaroid .ph { flex:1; min-height:0; overflow:hidden; border-radius:3px; background:#2a1a30; }
+  .polaroid img { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
+  .polaroid .pc { height:21%; display:flex; align-items:center; justify-content:center; padding:0 8px;
+    color:#3a2230; font-style:italic; font-size:15px; line-height:1.2; }
+  .polaroid.out { transform:translate3d(130%,-8%,0) rotate(24deg) !important; opacity:0; }
+  .phint { font-size:14px; letter-spacing:.06em; color:var(--gold); opacity:.8; margin-bottom:10px; }
+
+  #mute { position:fixed; z-index:10; top:calc(14px + env(safe-area-inset-top)); right:16px; width:40px; height:40px; border-radius:50%;
+    border:1px solid rgba(255,217,160,.4); background:rgba(0,0,0,.25); color:var(--gold); font-size:18px; cursor:pointer; }
+  #mute.off { opacity:.4; }
+
+  @keyframes shine { to { background-position:220% 0; } }
+  @keyframes rise { from { opacity:0; transform:translate3d(0,22px,0); } to { opacity:1; transform:none; } }
+  @keyframes blink { 50% { opacity:0; } }
+  @keyframes sway { from { transform:rotate(-4deg); } to { transform:rotate(4deg); } }
+  @keyframes lrise {
+    0% { transform:translate3d(0,0,0); opacity:0; }
+    6% { opacity:1; }
+    100% { transform:translate3d(0,var(--rise,-1500px),0); opacity:1; }
+  }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="c"></canvas>
+<button id="mute" aria-label="Звук">♪</button>
+
+<!-- Сцена 0: вход -->
+<section class="scene" id="s0">
+  <div class="eyebrow rise" style="animation-delay:.2s">для тебя</div>
+  <h1 class="rise" id="hName" style="animation-delay:.5s"></h1>
+  <p class="sub rise" style="animation-delay:.9s">Здесь есть маленькая вселенная. Она сделана только для тебя.</p>
+  <button class="btn rise" id="b0" style="animation-delay:1.3s">Войти</button>
+</section>
+
+<!-- Сцена 1: созвездие -->
+<section class="scene" id="s1">
+  <div class="hint" id="hint"></div>
+  <div class="cap" id="cap"></div>
+  <button class="btn abs-btn" id="b1">Дальше</button>
+</section>
+
+<!-- Сцена с фото -->
+<section class="scene" id="sp">
+  <h2 class="rise">Наши моменты</h2>
+  <div class="phint" id="phint">Касайся фото, чтобы листать</div>
+  <div class="pstage" id="pstage"></div>
+  <button class="btn abs-btn" id="bP">Дальше</button>
+</section>
+
+<!-- Сцена 2: фонарик желания -->
+<section class="scene" id="s2">
+  <div id="form">
+    <h2 class="rise">Загадай желание</h2>
+    <p class="sub rise" style="animation-delay:.2s">Напиши его, и я отпущу фонарик в небо.</p>
+    <input class="wish-input rise" id="wish" maxlength="60" type="text" autocomplete="off" style="animation-delay:.4s">
+    <button class="btn rise" id="b2" style="animation-delay:.6s">Отпустить фонарик</button>
+  </div>
+  <button class="btn abs-btn" id="b2n">Дальше</button>
+</section>
+<div class="lanWrap" id="lanWrap"><div class="lantern" id="lantern"><span id="lanText"></span></div></div>
+
+<!-- Сцена 3: финал -->
+<section class="scene" id="s3">
+  <div class="ftitle" id="ftitle"></div>
+  <div class="ftext" id="ftext"></div>
+  <div class="sign" id="sign"></div>
+  <button class="btn ghost" id="b3">Сначала</button>
+</section>
+
+<script>
+(function () {
+  'use strict';
+
+  // ===================== НАСТРОЙКИ (меняй здесь) =====================
+  var CONFIG = {
+    name: 'Любимая',
+    reasons: [
+      'Ты умеешь превращать обычный день в особенный',
+      'Рядом с тобой мне спокойно',
+      'Твоя улыбка светит ярче любой звезды',
+      'С тобой можно быть самим собой',
+      'Ты вдохновляешь становиться лучше',
+      'Даже тишина с тобой уютная',
+      'Ты мой самый любимый человек',
+      'И это только начало нашей истории'
+    ],
+    wishDefault: 'Пусть всё хорошее случится именно с тобой',
+    wishPlaceholder: 'Например: чтобы мы были счастливы',
+    finalTitle: 'Ты моё любимое чудо',
+    finalText: 'Если бы можно было собрать все звёзды, самые яркие всё равно напоминали бы о тебе. Спасибо, что ты есть и что ты рядом.',
+    sign: 'Всегда с тобой ♥',
+    // Фото: положи файлы в папку photos и впиши сюда по одному.
+    // src: путь к файлу, caption: подпись, pos: точка обрезки ('50% 30%' = по центру, чуть выше середины;
+    // если лицо обрезается, сдвигай второе число: меньше = выше, больше = ниже).
+    // Пример:
+    //   { src: 'photos/1.jpg', caption: 'Тот самый вечер', pos: '50% 30%' },
+    photos: [
+      { src: 'photos/1.jpg', caption: 'Твой взгляд',        pos: '46% 50%' },
+      { src: 'photos/2.jpg', caption: 'Ветер в волосах',    pos: '50% 35%' },
+      { src: 'photos/3.jpg', caption: 'Закат тебе к лицу',  pos: '50% 28%' },
+      { src: 'photos/4.jpg', caption: 'Лучший вид — это ты', pos: '50% 43%' },
+      { src: 'photos/5.jpg', caption: 'Уютное мгновение',   pos: '50% 10%' }
+    ]
+  };
+  // ====================================================================
+
+  var q = new URLSearchParams(location.search);
+  if (q.get('name')) CONFIG.name = q.get('name').slice(0, 30);
+  var START = 0; // для проверки: можно открыть ?s=1, ?s=2, ?s=3
+
+  var $ = function (id) { return document.getElementById(id); };
+  // порядок сцен: 0 вход, 1 созвездие, 2 фото, 3 фонарик, 4 финал
+  var scenes = [$('s0'), $('s1'), $('sp'), $('s2'), $('s3')];
+  var cv = $('c'), ctx = cv.getContext('2d');
+  var W = 0, H = 0, dpr = 1, cur = -1, tNow = 0, lastT = 0;
+  var px = 0, py = 0, ox = 0, oy = 0, mx = -9999, my = -9999;
+
+  $('hName').textContent = CONFIG.name;
+  document.title = 'Для тебя, ' + CONFIG.name;
+  $('wish').placeholder = CONFIG.wishPlaceholder;
+
+  // ---------- звук (мягкие «колокольчики», включается после первого касания) ----------
+  var AC = null, muted = false;
+  function initAudio() {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (C && !AC) AC = new C();
+      if (AC && AC.state === 'suspended') AC.resume();
+    } catch (e) {}
+  }
+  var SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+  function chime(i, vol) {
+    if (!AC || muted) return;
+    try {
+      var o = AC.createOscillator(), g = AC.createGain(), now = AC.currentTime;
+      o.type = 'sine'; o.frequency.value = SCALE[i % SCALE.length];
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(vol || 0.12, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+      o.connect(g); g.connect(AC.destination); o.start(now); o.stop(now + 1.7);
+    } catch (e) {}
+  }
+  $('mute').onclick = function () { muted = !muted; this.classList.toggle('off', muted); };
+
+  // ---------- размеры ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    document.documentElement.style.setProperty('--rise', (-(H + 460)) + 'px'); // высота подъёма фонарика
+    layoutConst();
+  }
+  window.addEventListener('resize', resize);
+
+  // ---------- сердце ----------
+  function hp(t) {
+    return [16 * Math.pow(Math.sin(t), 3),
+            13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)];
+  }
+
+  // ---------- фон: звёзды + падающие звёзды ----------
+  var bgStars = [], i;
+  for (i = 0; i < 170; i++) {
+    bgStars.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.5 + 0.3,
+                   ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.8, d: 0.25 + Math.random() * 0.75 });
+  }
+  var shooters = [], nextShoot = 3;
+  function drawBg(t) {
+    ctx.fillStyle = '#fff';
+    for (var k = 0; k < bgStars.length; k++) {
+      var s = bgStars[k];
+      var a = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * s.sp + s.ph));
+      ctx.globalAlpha = a * (0.4 + s.d * 0.6);
+      var x = s.x * W + ox * s.d, y = s.y * H + oy * s.d;
+      if (s.r > 1.1) { ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.283); ctx.fill(); }
+      else ctx.fillRect(x, y, s.r * 1.6, s.r * 1.6);
+    }
+    ctx.globalAlpha = 1;
+    if (t > nextShoot) {
+      nextShoot = t + 4 + Math.random() * 5;
+      shooters.push({ x: Math.random() * W * 0.8 + W * 0.1, y: Math.random() * H * 0.35, vx: 7 + Math.random() * 4, vy: 3.5 + Math.random() * 2, l: 1 });
+    }
+    for (var m = shooters.length - 1; m >= 0; m--) {
+      var sh = shooters[m];
+      sh.x += sh.vx; sh.y += sh.vy; sh.l -= 0.018;
+      if (sh.l <= 0) { shooters.splice(m, 1); continue; }
+      var g = ctx.createLinearGradient(sh.x, sh.y, sh.x - sh.vx * 9, sh.y - sh.vy * 9);
+      g.addColorStop(0, 'rgba(255,255,255,' + sh.l + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sh.x - sh.vx * 9, sh.y - sh.vy * 9); ctx.stroke();
+    }
+  }
+
+  // ---------- сцена 1: созвездие-сердце ----------
+  var N = CONFIG.reasons.length, pts = [], next1 = 0, seg = [], done1 = false, fillA = 0;
+  function layoutConst() {
+    var cx = W / 2, cy = H * 0.44, sc = Math.min(W * 0.8 / 34, H * 0.44 / 30);
+    pts = [];
+    for (var k = 0; k < N; k++) {
+      var p = hp(k * 6.2832 / N);
+      pts.push({ x: cx + p[0] * sc, y: cy - (p[1] + 2.5) * sc });
+    }
+  }
+  function updateHint() { $('hint').textContent = 'Касайся светящихся звёзд  ·  ' + next1 + ' / ' + N; }
+  function enter1() {
+    next1 = 0; done1 = false; fillA = 0; seg = [];
+    for (var k = 0; k < N; k++) seg.push(0);
+    $('cap').classList.remove('show'); $('b1').classList.remove('vis'); updateHint();
+  }
+  function showCap(text) {
+    var c = $('cap'); c.classList.remove('show'); void c.offsetWidth;
+    c.textContent = text; c.classList.add('show');
+  }
+  function star(x, y, r, a) {
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+    g.addColorStop(0, 'rgba(255,255,255,' + a + ')');
+    g.addColorStop(0.25, 'rgba(255,217,160,' + a * 0.8 + ')');
+    g.addColorStop(1, 'rgba(255,140,190,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, 6.283); ctx.fill();
+  }
+  function drawConst(t) {
+    var k, a, b, e;
+    // линии
+    ctx.lineWidth = 2; ctx.lineCap = 'round';
+    var lines = done1 ? N : next1 - 1;
+    for (k = 0; k < lines; k++) {
+      seg[k] += (1 - seg[k]) * 0.07;
+      a = pts[k]; b = pts[(k + 1) % N];
+      ctx.strokeStyle = 'rgba(255,190,215,' + (0.35 + 0.4 * seg[k]) + ')';
+      ctx.beginPath(); ctx.moveTo(a.x, a.y);
+      ctx.lineTo(a.x + (b.x - a.x) * seg[k], a.y + (b.y - a.y) * seg[k]); ctx.stroke();
+    }
+    // заливка сердца после последней звезды
+    if (done1) {
+      fillA += (0.2 - fillA) * 0.03;
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,120,170,.9)'; ctx.shadowBlur = 40;
+      ctx.fillStyle = 'rgba(255,120,170,' + fillA + ')';
+      ctx.beginPath();
+      for (k = 0; k < N; k++) { if (k === 0) ctx.moveTo(pts[k].x, pts[k].y); else ctx.lineTo(pts[k].x, pts[k].y); }
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    // звёзды
+    for (k = 0; k < N; k++) {
+      var lit = k < next1, isNext = (k === next1 && !done1);
+      var pulse = 0.5 + 0.5 * Math.sin(t * 3 + k);
+      if (lit) star(pts[k].x, pts[k].y, 9 + pulse * 2, 1);
+      else if (isNext) {
+        star(pts[k].x, pts[k].y, 12 + pulse * 6, 0.95);
+        ctx.strokeStyle = 'rgba(255,217,160,' + (0.8 - pulse * 0.6) + ')'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(pts[k].x, pts[k].y, 22 + pulse * 12, 0, 6.283); ctx.stroke();
+      } else star(pts[k].x, pts[k].y, 4, 0.35);
+    }
+  }
+  function tap1(x, y) {
+    if (done1) return;
+    var p = pts[next1];
+    if (Math.hypot(x - p.x, y - p.y) < 50) {
+      chime(next1, 0.14);
+      showCap(CONFIG.reasons[next1]);
+      next1++; updateHint();
+      if (next1 >= N) {
+        done1 = true;
+        setTimeout(function () { chime(7, 0.1); chime(4, 0.1); }, 250);
+        setTimeout(function () { $('b1').classList.add('vis'); }, 2200);
+      }
+    }
+  }
+
+  // ---------- сцена с фото ----------
+  var photoLoaded = {}, pCards = [], pIdx = 0;
+  CONFIG.photos.forEach(function (p) {              // заранее проверяем, какие фото реально загрузились
+    var im = new Image();
+    im.onload = function () { photoLoaded[p.src] = true; };
+    im.src = p.src;
+  });
+  function loadedPhotos() { return CONFIG.photos.filter(function (p) { return photoLoaded[p.src]; }); }
+  function enterP() {
+    var st = $('pstage'), list = loadedPhotos();
+    while (st.firstChild) st.removeChild(st.firstChild);
+    pCards = []; pIdx = 0; $('bP').classList.remove('vis');
+    list.forEach(function (p, k) {
+      var card = document.createElement('div'); card.className = 'polaroid';
+      card.style.zIndex = String(list.length - k);
+      card.style.transform = 'rotate(' + (((k * 37) % 11 - 5) * 1.1).toFixed(1) + 'deg)';
+      var ph = document.createElement('div'); ph.className = 'ph';
+      var img = document.createElement('img'); img.src = p.src; img.alt = '';
+      img.style.objectPosition = p.pos || '50% 35%';
+      ph.appendChild(img);
+      var cap = document.createElement('div'); cap.className = 'pc';
+      cap.textContent = p.caption || '';            // подпись как простой текст
+      card.appendChild(ph); card.appendChild(cap);
+      st.appendChild(card); pCards.push(card);
+    });
+  }
+  $('pstage').addEventListener('click', function () {
+    if (pIdx >= pCards.length) return;
+    pCards[pIdx].classList.add('out'); chime(pIdx, 0.1); pIdx++;
+    if (pIdx >= pCards.length) setTimeout(function () { $('bP').classList.add('vis'); }, 700);
+  });
+
+  // ---------- сцена 2: фонарик ----------
+  function enter2() {
+    $('form').classList.remove('gone'); $('b2n').classList.remove('vis');
+    $('lanWrap').classList.remove('fly'); $('wish').value = '';
+  }
+  function release() {
+    initAudio();
+    var w = $('wish').value.replace(/\s+/g, ' ').trim() || CONFIG.wishDefault;
+    $('lanText').textContent = w;                 // textContent: безопасно, текст не исполняется как код
+    $('wish').blur();
+    $('form').classList.add('gone');
+    var lw = $('lanWrap'); lw.classList.remove('fly'); void lw.offsetWidth; lw.classList.add('fly');
+    [0, 2, 4, 5].forEach(function (n, j) { setTimeout(function () { chime(n, 0.1); }, j * 260); });
+    setTimeout(function () { $('b2n').classList.add('vis'); }, 6000);
+  }
+  $('b2').onclick = release;
+  $('wish').addEventListener('keydown', function (e) { if (e.key === 'Enter') release(); });
+
+  // ---------- сцена 3: сердце из частиц ----------
+  var parts = [], t3 = 0, typeTimer = null, floaters = [], nextFloat = 0;
+  function enter3() {
+    parts = []; t3 = tNow; floaters = [];
+    for (var k = 0; k < 480; k++) {
+      var s = (Math.random() < 0.4) ? 1 : Math.sqrt(Math.random());
+      var p = hp(Math.random() * 6.2832);
+      var side = Math.random() * 6.2832, rad = Math.max(W, H) * (0.6 + Math.random() * 0.5);
+      parts.push({ hx: p[0] * s, hy: p[1] * s, x: W / 2 + Math.cos(side) * rad, y: H * 0.32 + Math.sin(side) * rad,
+                   vx: 0, vy: 0, d: Math.random() * 1.4, r: 1 + Math.random() * 2.2, c: Math.random() < 0.7 ? '255,130,175' : '255,220,170' });
+    }
+    $('ftitle').textContent = ''; $('ftext').textContent = ''; $('sign').classList.remove('vis');
+    $('sign').textContent = CONFIG.sign;
+    clearTimeout(typeTimer);
+    typeTimer = setTimeout(function () {
+      $('ftitle').textContent = CONFIG.finalTitle;
+      var n = 0, txt = CONFIG.finalText;
+      (function typeIt() {
+        $('ftext').textContent = txt.slice(0, n++);
+        if (n <= txt.length) typeTimer = setTimeout(typeIt, 42);
+        else $('sign').classList.add('vis');
+      })();
+    }, 2600);
+    [0, 2, 4, 7].forEach(function (n, j) { setTimeout(function () { chime(n, 0.1); }, 400 + j * 300); });
+  }
+  function drawFinal(t, dt) {
+    var cx = W / 2, cy = H * 0.3, sc = Math.min(W * 0.62 / 34, H * 0.29 / 30);
+    var breathe = 1 + 0.03 * Math.sin(t * 2.2);
+    ctx.globalCompositeOperation = 'lighter';
+    var damp = Math.pow(0.9, dt * 60);
+    for (var k = 0; k < parts.length; k++) {
+      var p = parts[k];
+      if (t - t3 < p.d) continue;
+      var tx = cx + p.hx * sc * breathe, ty = cy - (p.hy + 2.5) * sc * breathe;
+      p.vx += (tx - p.x) * 0.012 * dt * 60; p.vy += (ty - p.y) * 0.012 * dt * 60;
+      var dx = p.x - mx, dy = p.y - my, d2 = dx * dx + dy * dy;
+      if (d2 < 8100 && d2 > 1) { var f = (1 - Math.sqrt(d2) / 90) * 2.2; var dd = Math.sqrt(d2); p.vx += dx / dd * f; p.vy += dy / dd * f; }
+      p.vx *= damp; p.vy *= damp; p.x += p.vx; p.y += p.vy;
+      ctx.fillStyle = 'rgba(' + p.c + ',0.85)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // плывущие вверх маленькие сердечки
+    if (t > nextFloat) { nextFloat = t + 0.7; floaters.push({ x: Math.random() * W, y: H + 10, v: 0.6 + Math.random() * 1.2, s: 12 + Math.random() * 14, ph: Math.random() * 6 }); }
+    ctx.textAlign = 'center';
+    for (var m = floaters.length - 1; m >= 0; m--) {
+      var h = floaters[m]; h.y -= h.v * dt * 60;
+      if (h.y < -20) { floaters.splice(m, 1); continue; }
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#ff9cc2'; ctx.font = h.s + 'px sans-serif';
+      ctx.fillText('♥', h.x + Math.sin(t + h.ph) * 14, h.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- переходы ----------
+  function go(n) {
+    cur = n;
+    for (var k = 0; k < scenes.length; k++) scenes[k].classList.toggle('on', k === n);
+    if (n === 1) enter1();
+    if (n === 2) enterP();
+    if (n === 3) enter2();
+    if (n === 4) enter3();
+  }
+  $('b0').onclick = function () { initAudio(); chime(0, 0.12); go(1); };
+  $('b1').onclick = function () { go(loadedPhotos().length ? 2 : 3); };  // нет фото, значит сцену пропускаем
+  $('bP').onclick = function () { go(3); };
+  $('b2n').onclick = function () { go(4); };
+  $('b3').onclick = function () { go(0); };
+
+  // ---------- ввод (мышь и палец) ----------
+  window.addEventListener('pointermove', function (e) {
+    px = (e.clientX / W - 0.5) * 2; py = (e.clientY / H - 0.5) * 2; mx = e.clientX; my = e.clientY;
+  });
+  window.addEventListener('pointerdown', function (e) {
+    initAudio(); mx = e.clientX; my = e.clientY;
+    if (cur === 1) tap1(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', function (e) { if (e.pointerType !== 'mouse') { mx = -9999; my = -9999; } });
+  window.addEventListener('pointercancel', function () { mx = -9999; my = -9999; });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  // ---------- главный цикл ----------
+  function frame(ts) {
+    tNow = ts / 1000;
+    var dt = Math.min(0.05, tNow - lastT); lastT = tNow;
+    ctx.clearRect(0, 0, W, H);
+    ox += (px * 14 - ox) * 0.05; oy += (py * 14 - oy) * 0.05;
+    drawBg(tNow);
+    if (cur === 1) drawConst(tNow);
+    if (cur === 4) drawFinal(tNow, dt);
+    window.requestAnimationFrame(frame);
+  }
+
+  resize();
+  var s0 = parseInt(q.get('s'), 10);
+  START = (s0 >= 0 && s0 <= 4) ? s0 : 0;
+  go(START);
+  window.requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
