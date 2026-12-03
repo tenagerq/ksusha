@@ -1,0 +1,2568 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0614">
+<link rel="manifest" href="game.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Звёздный полёт">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Звёздный полёт</title>
+<style>
+  :root { --gold:#ffd9a0; --rose:#ff8fb8; --ink:#1d0b26; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0a0614; position:fixed; top:0; left:0; }
+  body {
+    font-family:Georgia,"Times New Roman",serif; color:#fff;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+    touch-action:none; -webkit-text-size-adjust:100%;
+  }
+  canvas { position:fixed; top:0; left:0; width:100%; height:100%; display:block; }
+  #ui { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position:absolute; top:calc(14px + env(safe-area-inset-top)); left:16px; right:68px;
+    display:flex; justify-content:space-between; align-items:flex-start; transition:opacity .5s;
+  }
+  #hud.hidden { opacity:0; }
+  #score { font-style:italic; font-size:30px; line-height:1; color:var(--gold); text-shadow:0 0 18px rgba(255,150,200,.6); }
+  #scoreSub { font-size:13px; letter-spacing:.12em; color:#f2e4ff; opacity:.8; margin-top:6px; }
+  #lvlLbl { font-size:12px; letter-spacing:.08em; color:var(--gold); opacity:.7; margin-top:4px; font-style:italic; }
+  #hudR { text-align:right; }
+  #lives { font-size:26px; letter-spacing:.12em; color:var(--rose); text-shadow:0 0 14px rgba(255,100,160,.7); }
+  #lives .lost { opacity:.22; text-shadow:none; }
+  #chips { margin-top:6px; display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
+  .chip { font-size:12px; letter-spacing:.06em; padding:3px 9px; border-radius:999px; background:rgba(0,0,0,.35); border:1px solid rgba(255,217,160,.5); color:var(--gold); }
+  .chip.cy { border-color:rgba(120,225,255,.6); color:#9aeaff; }
+  .chip.off { display:none; }
+  #mute {
+    position:absolute; top:calc(14px + env(safe-area-inset-top)); right:16px; width:40px; height:40px; border-radius:50%;
+    border:1px solid rgba(255,217,160,.4); background:rgba(0,0,0,.3); color:var(--gold); font-size:18px; cursor:pointer; pointer-events:auto; z-index:5;
+  }
+  #mute.off { opacity:.4; }
+
+  #prog { position:absolute; top:0; left:0; width:100%; height:4px; background:rgba(255,255,255,.08); opacity:0; transition:opacity .5s; }
+  #prog.on { opacity:1; }
+  #progFill { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--rose),var(--gold)); box-shadow:0 0 10px rgba(255,150,200,.8); }
+  #prog.boss #progFill { background:linear-gradient(90deg,#7ab8ff,#e8f3ff); box-shadow:0 0 12px rgba(160,200,255,.9); }
+  #bossLbl { position:absolute; top:calc(8px + env(safe-area-inset-top)); left:0; right:0; text-align:center; font-size:12px; letter-spacing:.3em; text-transform:uppercase; color:#cfe4ff; opacity:0; transition:opacity .5s; }
+  #bossLbl.on { opacity:.9; }
+
+  #dash {
+    position:absolute; right:18px; bottom:calc(22px + env(safe-area-inset-bottom)); width:74px; height:74px; border-radius:50%;
+    border:0; cursor:pointer; pointer-events:auto; --p:100; color:var(--gold); font-family:inherit; font-size:11px; letter-spacing:.1em;
+    background:conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(255,255,255,.14) 0);
+    transition:opacity .4s, transform .15s;
+  }
+  #dash::before { content:""; position:absolute; inset:5px; border-radius:50%; background:rgba(14,7,28,.82); }
+  #dash span { position:relative; }
+  #dash.rdy { box-shadow:0 0 22px rgba(255,200,140,.55); }
+  #dash:active { transform:scale(.94); }
+  #dash.hidden { opacity:0; pointer-events:none; }
+
+  #toast {
+    position:absolute; left:0; right:0; top:24%; padding:0 28px; text-align:center;
+    font-style:italic; font-size:clamp(20px,5vw,30px); line-height:1.35; color:#fff; text-shadow:0 0 20px rgba(255,150,200,.8);
+    opacity:0; transform:translate3d(0,10px,0); transition:opacity .5s, transform .5s;
+  }
+  #toast.show { opacity:1; transform:none; }
+  #card {
+    position:absolute; left:0; right:0; top:30%; padding:0 26px; text-align:center;
+    opacity:0; transform:translate3d(0,14px,0); transition:opacity .7s, transform .7s;
+  }
+  #card.show { opacity:1; transform:none; }
+  #card .cn { letter-spacing:.4em; text-transform:uppercase; font-size:13px; color:var(--gold); opacity:.9; }
+  #card .ct { font-style:italic; font-size:clamp(38px,11vw,70px); line-height:1.05; margin:10px 0 12px; text-shadow:0 0 28px rgba(255,150,200,.7); }
+  #card .cp { font-size:clamp(17px,4.2vw,22px); line-height:1.45; font-style:italic; color:#fff; max-width:520px; margin:0 auto 10px; text-shadow:0 0 14px rgba(0,0,0,.7); }
+  #card .ch { font-size:14px; letter-spacing:.04em; color:#bdeaff; opacity:.9; max-width:420px; margin:0 auto; text-shadow:0 0 10px rgba(0,0,0,.8); }
+
+  #flash { position:absolute; inset:0; opacity:0; background:radial-gradient(ellipse at center, rgba(120,40,200,0) 35%, rgba(190,70,255,.6) 100%); }
+  #flash.hit { animation:hit .6s ease-out; }
+  #flashW { position:absolute; inset:0; opacity:0; background:radial-gradient(ellipse at center, rgba(255,246,228,.95), rgba(255,200,230,.55) 70%); }
+  #flashW.hit { animation:hit 1.1s ease-out; }
+  @keyframes hit { from { opacity:1; } to { opacity:0; } }
+
+  /* ---------- кат-сцена ---------- */
+  #veil { position:absolute; inset:0; pointer-events:none; visibility:hidden; }
+  #vig { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity 1.6s; background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.5) 100%); }
+  #vig.on { opacity:1; }
+  #bars i { position:absolute; left:0; width:100%; height:0; background:#000; transition:height 1.1s cubic-bezier(.2,.8,.2,1); }
+  #bars i:first-child { top:0; } #bars i:last-child { bottom:0; }
+  #bars.on i { height:11vh; }
+  #cine { position:absolute; inset:0; text-align:center; }
+  #cine .ce { position:absolute; left:0; right:0; top:calc(11vh + 22px); letter-spacing:.5em; text-transform:uppercase; font-size:13px; color:var(--gold); opacity:0; transition:opacity 1.2s, letter-spacing 2.4s; }
+  #cine .ct { position:absolute; left:0; right:0; top:calc(11vh + 48px); padding:0 16px; font-style:italic; font-size:clamp(40px,12vw,84px); line-height:1.1; }
+  #cine .ct .w { display:inline-block; white-space:nowrap; }
+  #cine .ct i { display:inline-block; font-style:italic; opacity:0; color:var(--c,#fff); text-shadow:0 0 22px rgba(255,160,200,.55), 0 0 2px rgba(0,0,0,.4); }
+  #cine .cc { position:absolute; left:0; right:0; bottom:calc(11vh + 70px); padding:0 28px; font-style:italic; font-size:clamp(18px,4.6vw,26px); line-height:1.4; color:#fff; text-shadow:0 0 18px rgba(0,0,0,.8); opacity:0; transform:translate3d(0,12px,0); transition:opacity 1.2s, transform 1.6s; }
+  #cine .cs { position:absolute; left:0; right:0; bottom:calc(11vh + 24px); padding:0 28px; font-size:14px; letter-spacing:.04em; color:#bdd8ff; opacity:0; transition:opacity 1.4s .4s; text-shadow:0 0 10px #000; }
+  #cine.te .ce { opacity:.9; letter-spacing:.38em; }
+  #cine.t2 .cc { opacity:1; transform:none; }
+  #cine.t2 .cs { opacity:.85; }
+  #cine.t1 .ct i { animation-duration:1.7s; animation-delay:var(--d); animation-fill-mode:both; animation-timing-function:cubic-bezier(.2,.8,.2,1); }
+  #cine.ts-track .ct { letter-spacing:.5em; transition:letter-spacing 4s cubic-bezier(.2,.8,.2,1); }
+  #cine.ts-track.t1 .ct { letter-spacing:.06em; }
+  #cine.ts-track.t1 .ct i { animation-name:kTrack; }
+  #cine.ts-rise.t1 .ct i { animation-name:kRise; }
+  #cine.ts-blur.t1 .ct i { animation-name:kBlur; }
+  #cine.ts-pop.t1 .ct i { animation-name:kPop; animation-duration:1.1s; animation-timing-function:ease-out; }
+  #cine.ts-glow.t1 .ct i { animation-name:kGlow; animation-duration:2.6s; }
+  #cine.ts-flick.t1 .ct i { animation-name:kFlick; animation-duration:1.3s; animation-timing-function:linear; }
+  @keyframes kTrack { from { opacity:0; filter:blur(8px); } to { opacity:1; filter:none; } }
+  @keyframes kRise { from { opacity:0; transform:translate3d(0,46px,0) rotateX(80deg) scale(.9); } to { opacity:1; transform:none; } }
+  @keyframes kBlur { from { opacity:0; filter:blur(16px); transform:scale(1.5); } to { opacity:1; filter:none; transform:none; } }
+  @keyframes kPop { 0% { opacity:0; transform:scale(.2) translate3d(0,24px,0); } 60% { opacity:1; transform:scale(1.28) translate3d(0,-4px,0); } 100% { opacity:1; transform:none; } }
+  @keyframes kGlow { 0% { opacity:0; filter:blur(8px); } 55% { opacity:1; filter:none; text-shadow:0 0 46px #fff, 0 0 18px rgba(255,200,230,.9); } 100% { opacity:1; } }
+  @keyframes kFlick { 0% { opacity:0; } 8% { opacity:1; } 14% { opacity:.1; } 22% { opacity:1; } 30% { opacity:.3; } 38% { opacity:1; } 100% { opacity:1; } }
+  #cine.ec .ct { top:calc(11vh + 26px); font-size:clamp(54px,17vw,120px); }
+  #cine.ec .ce { opacity:0; }
+  #skip { position:absolute; right:14px; bottom:calc(5.5vh - 16px); font-family:inherit; font-size:13px; letter-spacing:.08em; color:var(--gold); background:rgba(0,0,0,.35); border:1px solid rgba(255,217,160,.4);
+    border-radius:999px; padding:7px 16px; cursor:pointer; opacity:0; pointer-events:none; transition:opacity .6s; z-index:6; }
+  #skip.on { opacity:.85; pointer-events:auto; }
+
+  /* ---------- панели ---------- */
+  .panel {
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    padding:24px 24px calc(24px + env(safe-area-inset-bottom));
+    background:radial-gradient(ellipse at center, rgba(10,6,20,.35), rgba(10,6,20,.8));
+    transition:opacity .7s ease, visibility .7s; pointer-events:auto;
+  }
+  .panel.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  .eyebrow { letter-spacing:.38em; text-transform:uppercase; font-size:13px; color:var(--gold); opacity:.85; }
+  h1 {
+    margin:14px 0 16px; font-style:italic; font-weight:400; line-height:1.05; font-size:clamp(42px,12vw,96px);
+    background:linear-gradient(100deg,#fff 0%,var(--gold) 35%,var(--rose) 70%,#fff 100%); background-size:220% 100%;
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent;
+    animation:shine 7s linear infinite; filter:drop-shadow(0 0 22px rgba(255,160,200,.35)); padding:0 .08em;
+  }
+  h2 { font-style:italic; font-weight:400; font-size:clamp(30px,8vw,52px); margin-bottom:10px; color:var(--gold); }
+  .sub { max-width:460px; font-size:clamp(16px,3.8vw,19px); line-height:1.55; color:#f2e4ff; opacity:.92; margin-bottom:20px; }
+  .legend { display:flex; gap:16px; justify-content:center; margin-bottom:22px; font-size:15px; color:#f2e4ff; flex-wrap:wrap; }
+  .legend b { font-weight:400; }
+  .pink { color:var(--rose); } .goldc { color:var(--gold); } .vio { color:#b48cff; }
+  .btn {
+    font-family:inherit; font-size:18px; font-weight:700; letter-spacing:.04em; text-decoration:none; display:inline-block;
+    padding:15px 40px; border:0; border-radius:999px; cursor:pointer; color:var(--ink);
+    background:linear-gradient(135deg,var(--rose),var(--gold)); box-shadow:0 10px 34px rgba(255,130,180,.4), inset 0 1px 0 rgba(255,255,255,.5);
+    transition:transform .2s, opacity .3s;
+  }
+  .btn:active { transform:scale(.96); }
+  .btn[disabled] { opacity:.35; pointer-events:none; }
+  .ghost { background:transparent; color:var(--gold); border:1px solid rgba(255,217,160,.55); box-shadow:none; font-weight:400; font-size:15px; padding:11px 26px; margin-top:14px; }
+  .big { font-style:italic; font-size:clamp(54px,16vw,92px); line-height:1; color:#fff; text-shadow:0 0 30px rgba(255,150,200,.7); margin:6px 0 4px; }
+  .stats { font-size:16px; letter-spacing:.06em; color:#f2e4ff; opacity:.85; margin-bottom:8px; }
+  .best { color:var(--gold); }
+  .btnrow { display:flex; flex-direction:column; align-items:center; }
+  @keyframes shine { to { background-position:220% 0; } }
+
+  /* ---------- карта уровней ---------- */
+  #map { justify-content:flex-start; padding-top:calc(22px + env(safe-area-inset-top)); }
+  #map h2 { margin-bottom:2px; }
+  #map .mapsub { font-size:14px; letter-spacing:.08em; color:#f2e4ff; opacity:.75; }
+  #mapArea { position:relative; width:min(430px,100%); flex:1; min-height:0; margin:6px 0 10px; }
+  #mapArea svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .seg { fill:none; stroke:rgba(255,217,160,.25); stroke-width:2; stroke-dasharray:3 9; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+  .seg.lit { stroke:var(--gold); stroke-width:3; stroke-dasharray:6 8; filter:drop-shadow(0 0 5px rgba(255,200,140,.9)); animation:flow 1.2s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset:-28; } }
+  .nw { position:absolute; transform:translate(-50%,-50%); }
+  .node {
+    position:relative; width:54px; height:54px; border-radius:50%; font-family:inherit; font-size:20px; font-style:italic; cursor:pointer;
+    border:2px solid rgba(255,217,160,.35); background:rgba(20,10,36,.85); color:rgba(255,217,160,.5); display:flex; align-items:center; justify-content:center;
+    transition:transform .2s;
+  }
+  .node:active { transform:scale(.92); }
+  .node.done { background:radial-gradient(circle at 40% 35%, #fff2c8, #ffc27a 60%, #ff9a6a); color:#4a1a0e; border-color:#fff3d0; box-shadow:0 0 22px rgba(255,190,120,.7); }
+  .node.cur { color:#fff; border-color:var(--rose); background:rgba(255,120,170,.22); animation:pulse 1.6s ease-in-out infinite; }
+  .node.sel { outline:2px solid #fff; outline-offset:4px; }
+  .node.lock { opacity:.55; }
+  .node.heart { width:92px; height:92px; font-size:46px; font-style:normal; color:#ffd0e4; border-color:rgba(255,160,200,.6);
+    background:radial-gradient(circle, rgba(255,110,170,.45), rgba(40,10,50,.85) 70%); box-shadow:0 0 40px rgba(255,100,160,.55); }
+  .node.heart.done { color:#fff; box-shadow:0 0 60px rgba(255,120,180,.95); background:radial-gradient(circle, rgba(255,140,190,.8), rgba(90,20,70,.85) 70%); }
+  .node.heart.cur, .node.heart.lock { animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,140,190,.55); } 50% { box-shadow:0 0 0 14px rgba(255,140,190,0); } }
+  .nl { position:absolute; top:50%; transform:translateY(-50%); width:max-content; max-width:150px; text-align:left; font-size:15px; line-height:1.15; font-style:italic; color:#f2e4ff; pointer-events:none; text-shadow:0 0 10px #000; }
+  .nl small { display:block; margin-top:2px; font-size:11px; line-height:1.25; font-style:normal; letter-spacing:.06em; color:var(--gold); opacity:.8; }
+  .nl small.sc { color:#ffe9b8; opacity:.95; }
+  .cmp .nl.tri small:not(.sc) { display:none; }
+  .cmp .node.heart { width:76px; height:76px; font-size:38px; }
+  .nl.r { left:calc(100% + 12px); } .nl.l { right:calc(100% + 12px); text-align:right; }
+  .nl.c { top:calc(100% + 8px); left:50%; transform:translateX(-50%); text-align:center; max-width:200px; }
+  #mapCard { width:min(430px,100%); padding:14px 18px 16px; border-radius:20px; background:rgba(30,14,50,.78); border:1px solid rgba(255,217,160,.3); }
+  #mapCard .mt { font-style:italic; font-size:24px; color:var(--gold); }
+  #mapCard .mp { font-size:15px; line-height:1.45; color:#f2e4ff; margin:6px 0 12px; min-height:2.9em; }
+  #mapCard .btn { padding:12px 34px; font-size:16px; }
+  /* низкий экран (телефон лёжа): карта слева на всю высоту, заголовок и карточка справа */
+  @media (orientation:landscape) and (max-height:640px) {
+    #map { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto auto 1fr; column-gap:18px; align-items:start; justify-items:center; padding:12px 18px; }
+    #map h2 { grid-column:2; grid-row:1; font-size:clamp(26px,6vh,38px); margin-top:4px; }
+    #map .mapsub { grid-column:2; grid-row:2; }
+    #mapArea { grid-column:1; grid-row:1 / span 3; width:min(430px,100%); height:100%; margin:0; align-self:stretch; }
+    #mapCard { grid-column:2; grid-row:3; align-self:center; margin-top:0; }
+    #mapCard .mp { min-height:0; margin:4px 0 10px; font-size:14px; }
+    .node { width:46px; height:46px; font-size:18px; }
+    .node.heart { width:72px; height:72px; font-size:36px; }
+    .nl { font-size:14px; }
+  }
+
+  /* ---------- финал ---------- */
+  #finale { justify-content:flex-end; background:linear-gradient(to top, rgba(8,3,16,.88), rgba(8,3,16,0) 62%); }
+  #finale .ftitle { font-style:italic; font-size:clamp(30px,8vw,52px); color:var(--gold); margin-bottom:10px; text-shadow:0 0 24px rgba(255,160,200,.5); }
+  #finale .ftext { max-width:540px; font-size:clamp(16px,3.9vw,20px); line-height:1.55; min-height:6.2em; color:#f6e9ff; }
+  #finale .sign { margin:6px 0 10px; font-style:italic; font-size:19px; color:var(--rose); opacity:0; transition:opacity 1s; }
+  #finale .sign.vis { opacity:1; }
+  #finale .btnrow { opacity:0; transition:opacity 1s; }
+  #finale .btnrow.vis { opacity:1; }
+</style>
+</head>
+<body>
+<div id="ui">
+  <div id="prog"><i id="progFill"></i></div>
+  <div id="bossLbl"></div>
+  <div id="hud" class="hidden">
+    <div><div id="score">0</div><div id="scoreSub"></div><div id="lvlLbl"></div></div>
+    <div id="hudR"><div id="lives"></div><div id="chips"><span class="chip off" id="chShield">✦ щит</span><span class="chip cy off" id="chMagnet">магнит</span></div></div>
+  </div>
+  <button id="mute" aria-label="Звук">♪</button>
+  <button id="dash" class="hidden" aria-label="Рывок"><span>РЫВОК</span></button>
+  <div id="toast"></div>
+  <div id="card"><div class="cn" id="cN"></div><div class="ct" id="cT"></div><div class="cp" id="cP"></div><div class="ch" id="cH"></div></div>
+  <div id="flash"></div>
+  <div id="flashW"></div>
+  <div id="veil"></div>
+  <div id="vig"></div>
+  <div id="bars"><i></i><i></i></div>
+  <div id="cine"><div class="ce" id="cnE"></div><div class="ct" id="cnT"></div><div class="cc" id="cnC"></div><div class="cs" id="cnS"></div></div>
+  <button id="skip">Пропустить ›</button>
+
+  <!-- вход -->
+  <section class="panel" id="menu">
+    <div class="eyebrow">для тебя</div>
+    <h1>Звёздный полёт</h1>
+    <p class="sub">Шесть уровней, тихий привал посередине и маленькое кино после каждого стража-созвездия. Веди сердечко пальцем.</p>
+    <div class="legend"><span><b class="pink">♥</b> сердце</span><span><b class="goldc">★</b> щит или жизнь</span><span><b class="vio">◆</b> береги себя</span></div>
+    <p class="sub" style="font-size:14px;opacity:.75;margin-bottom:22px">Двойное касание (или кнопка) — рывок сквозь опасность</p>
+    <button class="btn" id="bStart">Лететь</button>
+  </section>
+
+  <!-- карта уровней -->
+  <section class="panel hidden" id="map">
+    <h2>Путь к сердцу</h2>
+    <div class="mapsub">Выбери звезду на пути</div>
+    <div id="mapArea"></div>
+    <div id="mapCard"><div class="mt" id="mcT"></div><div class="mp" id="mcP"></div><button class="btn" id="mcGo">Лететь</button></div>
+  </section>
+
+  <!-- конец попытки -->
+  <section class="panel hidden" id="over">
+    <h2 id="overTitle">Полёт окончен</h2>
+    <div class="big" id="overScore">0</div>
+    <div class="stats" id="overStats"></div>
+    <p class="sub" id="overLine"></p>
+    <div class="btnrow"><button class="btn" id="bAgain">Ещё раз</button><button class="btn ghost" id="bMapO">Путь</button></div>
+  </section>
+
+  <!-- уровень пройден -->
+  <section class="panel hidden" id="win">
+    <div class="eyebrow" id="winN"></div>
+    <h2 id="winT">Уровень пройден</h2>
+    <div class="big" id="winScore">0</div>
+    <div class="stats" id="winStats"></div>
+    <p class="sub" id="winLine"></p>
+    <div class="btnrow"><button class="btn" id="bNext">Дальше</button><button class="btn ghost" id="bMapW">Путь</button></div>
+  </section>
+
+  <!-- финал -->
+  <section class="panel hidden" id="finale">
+    <div class="ftitle" id="fTitle"></div>
+    <div class="ftext" id="fText"></div>
+    <div class="sign" id="fSign"></div>
+    <div class="btnrow" id="fBtns"><button class="btn ghost" id="bMapF" style="margin-top:0">Путь</button></div>
+  </section>
+
+  <section class="panel hidden" id="nogl">
+    <h2>Нужен 3D</h2>
+    <p class="sub">Этот браузер не умеет показывать 3D-графику. Попробуй открыть страницу в Safari или Chrome.</p>
+  </section>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // =====================================================================
+  //   НАСТРОЙКИ И ФРАЗЫ (меняй здесь, можно писать своими словами)
+  // =====================================================================
+  var CONFIG = {
+    name: 'Любимая',
+    maxLives: 3,
+    hitLines: ['Ничего, я рядом', 'Бывает. Попробуй ещё', 'Даже звёзды иногда падают', 'Ты всё равно умница'],
+    overLines: [
+      'Звёзды ещё ждут тебя. Полетели снова?',
+      'Каждый полёт с тобой лучше предыдущего',
+      'Даже кристаллы не страшны, когда ты рядом',
+      'Ещё один круг? Я никуда не спешу',
+      'Не получилось? Это нормально. Я всё равно горжусь тобой',
+      'Вдохни и ещё разок. У тебя получится'
+    ],
+    shieldLine: 'Звезда укрыла тебя ✦',
+    magnetLine: 'Сердца сами летят к тебе ♥',
+    healLine: 'Сердечко стало крепче ♥',
+    // Финальная кат-сцена
+    finalTitle: 'Ты моё любимое чудо',
+    finalText: 'Два сердца нашли друг друга и пошли дальше вместе. Спасибо, что ты есть и что ты рядом.',
+    finalSign: 'Всегда с тобой ♥',
+    // Уровни. hearts: [сколько сердец собрано, что показать]
+    // con: имя созвездия-босса, fact: короткая подпись в кат-сцене, outro: фраза в кат-сцене
+    levels: [
+      { name: 'Первая звезда', sub: 'Тёплое начало', con: 'Большая Медведица',
+        fact: 'Семь звёзд ковша знают все',
+        hint: 'Веди пальцем. Двойное касание — рывок',
+        intro: 'С чего-то нужно начинать. Я начинаю с тебя ♥',
+        hearts: [{ n: 4, t: 'Вот так и начинается самое хорошее' }, { n: 10, t: 'Каждое сердечко — маленький привет тебе' }, { n: 16, t: 'Ты летишь так легко, будто всегда умела' }],
+        boss: 'Страж-созвездие проверяет, достойна ли ты звёзд. Конечно достойна',
+        outro: 'Первая звезда твоя. Дальше будет только красивее' },
+      { name: 'Туманность', sub: 'Мягкий туман', con: 'Лебедь',
+        fact: 'Лебедь летит прямо по Млечному Пути',
+        hint: 'Новое: кристаллы научились двигаться',
+        intro: 'Здесь тихо и мягко, как рядом с тобой',
+        hearts: [{ n: 4, t: 'Даже в тумане я легко тебя нахожу' }, { n: 10, t: 'Ты светишься ярче любой туманности' }, { n: 18, t: 'С тобой любая дорога становится уютной' }],
+        boss: 'Туман расступился, и на пути лебедь. Он добрый, не бойся',
+        outro: 'Ты прошла туманность и ни разу не потерялась. Так держать' },
+      { name: 'Кристальный пояс', sub: 'Острые углы, мягкое сердце', con: 'Лев',
+        fact: 'Главную звезду Льва, Регул, называют «маленьким королём»',
+        hint: 'Новое: вращающиеся кристаллы. Лети через центр',
+        intro: 'Тут красиво и немного опасно. Тебе это по силам',
+        hearts: [{ n: 4, t: 'Ты умеешь обходить острые углы' }, { n: 10, t: 'Ловкая, как настоящая звезда' }, { n: 18, t: 'Каждый твой поворот — маленькое чудо' }],
+        boss: 'Лев из звёзд. Он больше шумит, чем кусается',
+        outro: 'Смелая, как лев, и нежная, как ты сама' },
+      { name: 'Тихий час', sub: 'Привал', rest: true,
+        intro: 'Просто побудь здесь немного. Я рядом',
+        outro: 'Тебе нужна была тишина. Мне тоже. С тобой её не страшно' },
+      { name: 'Хвост кометы', sub: 'Быстро и ярко', con: 'Жираф',
+        fact: 'Жираф на небе едва заметен, но если знать, где смотреть, он очень красив',
+        hint: 'Новое: кометы и лазеры. Лазер сначала мигает',
+        intro: 'Держись! Дальше всё быстрее. Но ты справишься',
+        hearts: [{ n: 4, t: 'Ты быстрее любой кометы' }, { n: 10, t: 'Лучи и кометы, а ты всё равно сияешь ярче' }, { n: 18, t: 'Когда ты рядом, у меня захватывает дух' }],
+        boss: 'Звёздный жираф. Высокий, смешной и совсем не страшный',
+        outro: 'Самое красивое иногда нужно искать. Я свою звезду нашёл' },
+      { name: 'Шторм', sub: 'Самое трудное перед самым важным', con: 'Орион',
+        fact: 'Три звезды пояса Ориона видно почти по всему миру',
+        hint: 'Всё вместе. Звезда даёт щит, магнит тянет сердца',
+        intro: 'Последнее испытание перед главным. Я в тебя верю',
+        hearts: [{ n: 4, t: 'Даже в шторм ты красивая' }, { n: 10, t: 'Ты сильнее, чем думаешь' }, { n: 18, t: 'Ещё немного, и ты увидишь самое важное' }],
+        boss: 'Охотник Орион. Он только кажется суровым',
+        outro: 'Шторм позади. Впереди то, ради чего всё это затевалось' },
+      { name: 'Сердце галактики', sub: 'Самое главное', con: 'Дракон',
+        fact: 'Дракон извивается между двумя Медведицами',
+        hint: 'Последний уровень. Дальше тебя ждёт сюрприз',
+        intro: 'Последний уровень. Там, дальше, тебя ждёт самое главное',
+        hearts: [{ n: 6, t: 'Ты уже так далеко залетела' }, { n: 14, t: 'Осталось совсем немного' }, { n: 24, t: 'Чувствуешь? Что-то большое и тёплое уже рядом' }, { n: 36, t: 'Ещё чуть-чуть, любимая' }],
+        boss: 'Последний страж. Он не страшный, он просто охраняет самое важное',
+        outro: '' }
+    ]
+  };
+  // =====================================================================
+
+  var q = new URLSearchParams(location.search);
+  if (q.get('name')) CONFIG.name = q.get('name').slice(0, 30);
+  document.title = 'Звёздный полёт · ' + CONFIG.name;
+  var UNLOCK = q.get('unlock') === '1';       // ?unlock=1 открывает все уровни
+  var FAST = q.get('fast') === '1';           // ?fast=1 короткие уровни (для проверки)
+  var GOD = q.get('god') === '1';             // ?god=1 без потери жизней (для проверки)
+  var ONLY = q.get('only');                   // ?only=laser|turn|sliders|wall — только этот узор (для проверки)
+
+  // ---------- сложность уровней ----------
+  // spd: скорость в начале/в конце; len: длина забега; mix: вес узоров; waves: волн у босса; bossMix: узоры босса (проще)
+  var LVL = [
+    { g: 0, music: 0, con: 0, cine: 'ursa', spd: [24, 32], len: 900, waves: 3, mix: { line: 4, wall: 3, star: 0.5 }, bossMix: { wall: 1 },
+      pal: { bg: 0x0a0614, a: 0xff6aa8, b: 0x8c5aff, ring: 0x7a4ad0, edge: 0xa97dff } },
+    { g: 1, music: 1, con: 1, cine: 'swan', spd: [27, 36], len: 1200, waves: 3, mix: { line: 3, wall: 3, sliders: 3, magnet: 0.7, star: 0.5 }, bossMix: { wall: 2, sliders: 1 },
+      pal: { bg: 0x04101a, a: 0x38d6c8, b: 0x3a7bff, ring: 0x2a8fb0, edge: 0x6fe3ff } },
+    { g: 2, music: 2, con: 2, cine: 'lion', spd: [29, 40], len: 1400, waves: 4, mix: { line: 2, wall: 2, slalom: 3, turn: 3, sliders: 2, magnet: 0.6, star: 0.5 }, bossMix: { wall: 2, turn: 1, sliders: 1 },
+      pal: { bg: 0x07071f, a: 0x8ea8ff, b: 0xb06bff, ring: 0x5b6cd8, edge: 0xbfe0ff } },
+    { rest: true, music: 6, cine: 'rest', pal: { bg: 0x050a1c, a: 0x6a7cff, b: 0x2affd0, ring: 0x2a4a90, edge: 0x9ad8ff } },
+    { g: 3, music: 3, con: 3, cine: 'giraffe', spd: [31, 44], len: 1600, waves: 4, mix: { line: 2, wall: 2, slalom: 1, turn: 2, laser: 3, sliders: 1, magnet: 0.5, star: 0.5 }, comet: [4.5, 7], bossMix: { wall: 2, laser: 1, sliders: 1 },
+      pal: { bg: 0x140806, a: 0xff9a3c, b: 0xff5a7a, ring: 0xd0803a, edge: 0xffc27a } },
+    { g: 4, music: 4, con: 4, cine: 'orion', spd: [34, 48], len: 1800, waves: 5, mix: { line: 1.5, wall: 2, slalom: 2, turn: 2.5, laser: 2.5, sliders: 2, magnet: 0.5, star: 0.6 }, comet: [3, 5], bossMix: { wall: 2, turn: 1, laser: 1, slalom: 1 },
+      pal: { bg: 0x14040e, a: 0xff3f6c, b: 0x7a2bff, ring: 0xd03a78, edge: 0xff7aa8 } },
+    { g: 5, music: 5, con: 5, cine: 'final', spd: [36, 50], len: 2200, waves: 6, mix: { line: 1.5, wall: 2, slalom: 2, turn: 2.5, laser: 2.5, sliders: 2, magnet: 0.5, star: 0.6 }, comet: [3, 5.5], bossMix: { wall: 2, turn: 1, laser: 1, slalom: 1, sliders: 1 },
+      pal: { bg: 0x0e0414, a: 0xc03a80, b: 0x6a3aff, ring: 0xe08ab0, edge: 0xffb8d8 } }
+  ];
+  var LEN_MUL = FAST ? 0.12 : 1;
+  var NL = LVL.length;
+
+  // ---------- созвездия-боссы (звёзды [x,y] и линии между ними; key — главная звезда) ----------
+  var CONS = [
+    { key: 3, stars: [[1.3, 0.7], [1.35, -0.25], [0.4, -0.5], [0.3, 0.35], [-0.5, 0.55], [-1.25, 0.3], [-2.0, -0.2]],
+      lines: [[3, 0], [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]] },                                                  // Большая Медведица (линии идут одним росчерком)
+    { key: 1, stars: [[0, 1.7], [0, 0.25], [0, -1.6], [-1.7, 0.75], [1.7, 0.75], [-0.85, 0.45], [0.85, 0.45]],
+      lines: [[0, 1], [1, 2], [3, 5], [5, 1], [1, 6], [6, 4]] },                                                          // Лебедь
+    { key: 0, stars: [[-1.7, -0.7], [-1.65, -0.05], [-1.15, 0.45], [-0.55, 0.8], [-0.6, 1.3], [-1.25, 1.2], [0.4, 0.6], [0.35, -0.1], [1.9, 0.35]],
+      lines: [[5, 4], [4, 3], [3, 2], [2, 1], [1, 0], [3, 6], [6, 8], [8, 7], [7, 6], [7, 0]] },                         // Лев
+    { key: 6, stars: [[-0.9, 1.55], [-0.45, 1.7], [-0.52, 2.08], [-0.28, 2.08], [-0.1, 1.05], [0.2, 0.45], [0.55, 0.0], [1.9, 0.1], [2.3, -0.3], [0.55, -1.45], [0.65, -0.65], [1.8, -0.6], [1.75, -1.5]],
+      lines: [[0, 1], [1, 2], [1, 3], [1, 4], [4, 5], [5, 6], [6, 7], [7, 8], [6, 10], [10, 9], [7, 11], [11, 12]] },        // Жираф
+    { key: 1, stars: [[0, 1.5], [-0.95, 1.05], [0.95, 1.0], [-0.4, 0.05], [0, 0.0], [0.4, -0.05], [-0.9, -1.35], [1.0, -1.3], [0, -0.7], [-1.75, 0.55], [1.75, 0.45]],
+      lines: [[0, 1], [0, 2], [1, 3], [2, 5], [3, 4], [4, 5], [3, 6], [5, 7], [4, 8], [1, 9], [2, 10]] },                  // Орион
+    { key: 0, stars: [[1.6, 1.2], [2.2, 1.5], [2.4, 0.9], [1.9, 0.65], [1.0, 0.55], [0.2, 0.9], [-0.6, 0.6], [-1.2, 0.0], [-0.7, -0.6], [0.2, -0.5], [1.0, -0.95], [0.5, -1.5], [-0.5, -1.55], [-1.6, -1.1]],
+      lines: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13]] }  // Дракон
+  ];
+  var CS = 5.5;                                // размер созвездия (мировых единиц на единицу чертежа)
+
+  var $ = function (id) { return document.getElementById(id); };
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+  function easeOut(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+  function easeBack(t) { t = clamp(t, 0, 1); var c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }
+
+  // ---------- сохранение ----------
+  var save = { done: [], best: [] };
+  try { var sv = JSON.parse(localStorage.getItem('ksusha-flight-v3')); if (sv && sv.done) save = sv; } catch (e) {}
+  function persist() { try { localStorage.setItem('ksusha-flight-v3', JSON.stringify(save)); } catch (e) {} }
+  function isDone(i) { return !!save.done[i]; }
+  function isOpen(i) { return UNLOCK || i === 0 || !!save.done[i - 1]; }
+
+  // ---------- рендерер ----------
+  var W = window.innerWidth, H = window.innerHeight, portrait = false;
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  } catch (e) {
+    $('menu').classList.add('hidden'); $('nogl').classList.remove('hidden');
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  document.body.insertBefore(renderer.domElement, document.body.firstChild);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0614);
+  scene.fog = new THREE.Fog(0x0a0614, 40, 150);
+  var camera = new THREE.PerspectiveCamera(66, 1, 0.1, 900);
+  var camZ = 10, baseFov = 66;
+  scene.add(new THREE.HemisphereLight(0xffd9f0, 0x2a1050, 0.95));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(2, 4, 6); scene.add(sun);
+
+  function glowTex(r, g, b) {
+    var c = document.createElement('canvas'); c.width = c.height = 64;
+    var x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.25, 'rgba(' + r + ',' + g + ',' + b + ',0.75)');
+    gr.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+  // звезда с лучами (для созвездий)
+  function flareTex() {
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, 'rgba(255,255,255,0.9)'); g.addColorStop(0.3, 'rgba(255,255,255,0.26)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    x.globalCompositeOperation = 'lighter';
+    var h = x.createLinearGradient(0, 64, 128, 64); h.addColorStop(0, 'rgba(255,255,255,0)'); h.addColorStop(0.5, 'rgba(255,255,255,0.95)'); h.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = h; x.fillRect(0, 62, 128, 4);
+    var v = x.createLinearGradient(64, 0, 64, 128); v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(0.5, 'rgba(255,255,255,0.95)'); v.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = v; x.fillRect(62, 0, 4, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  function labelSprite(text) {
+    var c = document.createElement('canvas'); c.width = 640; c.height = 110;
+    var x = c.getContext('2d'); x.font = 'italic 56px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = 'rgba(255,150,200,.9)'; x.shadowBlur = 18; x.fillStyle = '#ffe6b8'; x.fillText(text, 320, 56); x.fillText(text, 320, 56);
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, opacity: 0 }));
+    s.scale.set(32, 5.5, 1); return s;
+  }
+  var texWhite = glowTex(255, 255, 255), texPink = glowTex(255, 110, 175), texGold = glowTex(255, 205, 120), texViolet = glowTex(140, 90, 255), texCyan = glowTex(110, 225, 255), texFlare = flareTex();
+
+  // =====================================================================
+  //   ЗВУК (небольшой синтезатор: реверберация, эхо, шум, музыкальные темы)
+  // =====================================================================
+  var AC = null, master = null, revIn = null, delIn = null, noiseBuf = null, muted = false, windSrc = null, windGain = null, windLfo = null;
+  var nextNoteT = 0, ms = 0, nextPadT = 0, padIdx = 0;
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function makeIR(sec, decay) {            // «эхо комнаты»: затухающий шум
+    var rate = AC.sampleRate, len = Math.floor(rate * sec), buf = AC.createBuffer(2, len, rate), ch, i, d;
+    for (ch = 0; ch < 2; ch++) { d = buf.getChannelData(ch); for (i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+    return buf;
+  }
+  function initAudio() {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (C && !AC) {
+        AC = new C(); master = AC.createGain(); master.gain.value = muted ? 0 : 0.9;
+        var comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
+        master.connect(comp); comp.connect(AC.destination);
+        revIn = AC.createGain(); var cv = AC.createConvolver(); cv.buffer = makeIR(2.6, 2.4); var rg = AC.createGain(); rg.gain.value = 0.55;
+        revIn.connect(cv); cv.connect(rg); rg.connect(master);
+        delIn = AC.createGain(); var dl = AC.createDelay(1.0); dl.delayTime.value = 0.32; var fb = AC.createGain(); fb.gain.value = 0.34;
+        var dlp = AC.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2400;
+        delIn.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(master);
+        noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+        var nd = noiseBuf.getChannelData(0); for (var i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      }
+      if (AC && AC.state === 'suspended') AC.resume();
+    } catch (e) {}
+  }
+  // голос: f — частота, t0 — когда, dur — длина, vol — громкость
+  // o: type (волна), atk (разгон), det (центы: второй слой), lp/lp1 (срез фильтра в начале/в конце), q, f1 (куда едет частота), rev/del (сколько в эхо), pan
+  function V(f, t0, dur, vol, o) {
+    if (!AC) return; o = o || {};
+    try {
+      var g = AC.createGain(), head = g, k, osc, n = o.det ? 2 : 1;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + (o.atk || 0.012)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      if (o.lp) {
+        var fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(o.lp, t0);
+        if (o.lp1) fl.frequency.exponentialRampToValueAtTime(o.lp1, t0 + dur);
+        fl.Q.value = o.q || 0.7; fl.connect(g); head = fl;
+      }
+      for (k = 0; k < n; k++) {
+        osc = AC.createOscillator(); osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f, t0);
+        if (o.f1) osc.frequency.exponentialRampToValueAtTime(o.f1, t0 + dur);
+        if (n > 1) osc.detune.value = (k ? 1 : -1) * o.det;
+        osc.connect(head); osc.start(t0); osc.stop(t0 + dur + 0.08);
+      }
+      var dest = g;
+      if (o.pan && AC.createStereoPanner) { var pn = AC.createStereoPanner(); pn.pan.value = o.pan; g.connect(pn); dest = pn; }
+      dest.connect(master);
+      if (o.rev) { var rs = AC.createGain(); rs.gain.value = o.rev; dest.connect(rs); rs.connect(revIn); }
+      if (o.del) { var ds = AC.createGain(); ds.gain.value = o.del; dest.connect(ds); ds.connect(delIn); }
+    } catch (e) {}
+  }
+  // шум: type (фильтр), f0/f1 (куда едет частота), q, atk, rev
+  function NZ(t0, dur, vol, o) {
+    if (!AC || !noiseBuf) return; o = o || {};
+    try {
+      var s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      var fl = AC.createBiquadFilter(); fl.type = o.type || 'bandpass'; fl.frequency.setValueAtTime(o.f0 || 1000, t0);
+      if (o.f1) fl.frequency.exponentialRampToValueAtTime(o.f1, t0 + dur); fl.Q.value = o.q || 1;
+      var g = AC.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + (o.atk || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      s.connect(fl); fl.connect(g); g.connect(master);
+      if (o.rev) { var rs = AC.createGain(); rs.gain.value = o.rev; g.connect(rs); rs.connect(revIn); }
+      s.start(t0, Math.random() * 1.5); s.stop(t0 + dur + 0.05);
+    } catch (e) {}
+  }
+  // старые короткие имена (чтобы остальной код не ломался)
+  function tone(f, t0, dur, vol, type) { V(f, t0, dur, vol, { type: type, rev: 0.25 }); }
+  function sweep(f0, f1, dur, vol, type) { if (AC) V(f0, AC.currentTime, dur, vol, { type: type, f1: f1, rev: 0.25 }); }
+  var PENT = [0, 2, 4, 7, 9];
+  function pentNote(i, base) { var o = Math.floor(i / 5), k = ((i % 5) + 5) % 5; return base + o * 12 + PENT[k]; }
+
+  // ---- звуки игры ----
+  function chime(i, vol) {                 // стеклянный колокольчик, высота по пентатонике
+    if (!AC) return; var t = AC.currentTime, f = mtof(pentNote(i % 10, 72)), v = vol || 0.1;
+    V(f, t, 1.4, v, { rev: 0.55, del: 0.25 }); V(f * 2.005, t, 0.6, v * 0.35, { rev: 0.4 });
+  }
+  function sfxHeart(c) {
+    if (!AC) return; var t = AC.currentTime, f = mtof(pentNote(c % 10, 72));
+    V(f, t, 1.3, 0.11, { rev: 0.5, del: 0.2 }); V(f * 2.005, t, 0.7, 0.045, { rev: 0.4 }); V(f * 3.98, t, 0.25, 0.02);
+    NZ(t, 0.04, 0.03, { type: 'highpass', f0: 5000, q: 0.5 });
+  }
+  function sfxStar() {
+    if (!AC) return; var t = AC.currentTime;
+    [79, 83, 86, 91].forEach(function (m, i) { V(mtof(m), t + i * 0.07, 1.4, 0.09, { rev: 0.6, del: 0.3 }); V(mtof(m) * 2.005, t + i * 0.07, 0.6, 0.03, { rev: 0.5 }); });
+    NZ(t, 0.7, 0.05, { type: 'highpass', f0: 4000, f1: 10000, atk: 0.25, rev: 0.6 });
+  }
+  function sfxMagnet() {
+    if (!AC) return; var t = AC.currentTime;
+    V(220, t, 0.6, 0.1, { type: 'sawtooth', f1: 1100, lp: 900, lp1: 4200, det: 10, rev: 0.4 }); V(mtof(88), t + 0.35, 1.0, 0.06, { rev: 0.6, del: 0.3 });
+  }
+  function sfxDash() {                     // «вжух»: шум с ползущим фильтром + свист + глухой толчок
+    if (!AC) return; var t = AC.currentTime;
+    NZ(t, 0.55, 0.24, { type: 'bandpass', f0: 350, f1: 4500, q: 1.8, atk: 0.06, rev: 0.3 });
+    V(180, t, 0.5, 0.12, { type: 'sawtooth', f1: 900, lp: 1200, lp1: 5000, atk: 0.04, rev: 0.25 });
+    V(110, t, 0.3, 0.24, { f1: 45 });
+    V(1760, t + 0.05, 0.5, 0.04, { rev: 0.5, del: 0.3 });
+  }
+  function sfxHurt() {                     // удар: гулкий «бум», хруст и неприятный диссонанс
+    if (!AC) return; var t = AC.currentTime;
+    V(160, t, 0.45, 0.32, { f1: 38 });
+    NZ(t, 0.32, 0.22, { type: 'lowpass', f0: 2600, f1: 150, q: 0.8 });
+    V(mtof(63), t, 0.9, 0.07, { type: 'sawtooth', lp: 1500, lp1: 300, det: 14, rev: 0.6 }); V(mtof(69), t + 0.02, 0.9, 0.06, { type: 'sawtooth', lp: 1500, lp1: 300, det: 12, rev: 0.6 });
+  }
+  function sfxShield() {                   // щит лопнул: звон стекла
+    if (!AC) return; var t = AC.currentTime;
+    NZ(t, 0.28, 0.15, { type: 'highpass', f0: 3000, f1: 9000, q: 0.7, rev: 0.5 });
+    V(mtof(84), t, 0.9, 0.08, { rev: 0.7 }); V(mtof(79), t + 0.07, 1.1, 0.07, { rev: 0.7 }); V(mtof(72), t + 0.14, 1.4, 0.06, { rev: 0.7 });
+  }
+  function sfxLaserWarn() { if (!AC) return; var t = AC.currentTime; V(1500, t, 0.1, 0.045, { type: 'square', lp: 3200, del: 0.3 }); V(1500, t + 0.13, 0.1, 0.045, { type: 'square', lp: 3200, del: 0.3 }); }
+  function sfxBossIn() {
+    if (!AC) return; var t = AC.currentTime;
+    V(55, t, 2.2, 0.22, { type: 'sawtooth', f1: 110, lp: 300, lp1: 1400, det: 12, rev: 0.5, atk: 0.6 });
+    NZ(t, 1.8, 0.13, { type: 'lowpass', f0: 200, f1: 2200, atk: 0.8, rev: 0.6 }); V(38, t + 1.4, 1.2, 0.3, { f1: 30 });
+  }
+  function sfxBossWave() { if (!AC) return; var t = AC.currentTime; V(70, t, 0.35, 0.22, { type: 'square', lp: 400, f1: 50 }); NZ(t, 0.3, 0.1, { type: 'bandpass', f0: 300, f1: 1800, q: 1.5 }); }
+  function sfxBossHit(j) {
+    if (!AC) return; var t = AC.currentTime, f = mtof(84 - (j % 5) * 2);
+    V(f, t, 0.9, 0.1, { f1: f * 0.7, rev: 0.5 }); NZ(t, 0.05, 0.06, { type: 'highpass', f0: 4000 });
+  }
+  function sfxBossDown() {                 // босс побеждён: удар, аккорд и каскад звёздочек
+    if (!AC) return; var t = AC.currentTime, i;
+    V(95, t, 1.6, 0.36, { f1: 28, rev: 0.4 }); NZ(t, 1.5, 0.22, { type: 'lowpass', f0: 3200, f1: 90, rev: 0.8 });
+    [48, 55, 60, 64, 67].forEach(function (m) { V(mtof(m), t + 0.15, 3.4, 0.05, { type: 'sawtooth', atk: 0.9, lp: 500, lp1: 3200, det: 9, rev: 0.7 }); });
+    for (i = 0; i < 14; i++) V(mtof(pentNote(i % 10, 76)), t + 0.5 + i * 0.1, 1.2, 0.05, { rev: 0.7, del: 0.3 });
+  }
+  function sfxOver() {                     // полёт окончен: тихий нисходящий перебор
+    if (!AC) return; var t = AC.currentTime;
+    [69, 64, 60, 57].forEach(function (m, i) { V(mtof(m), t + 0.25 + i * 0.3, 1.8, 0.08, { rev: 0.7, del: 0.25 }); });
+    V(90, t, 1.3, 0.3, { f1: 30, rev: 0.3 }); V(mtof(45), t + 0.1, 3.0, 0.05, { type: 'triangle', atk: 0.8, lp: 700, det: 8, rev: 0.7 });
+  }
+  function sfxFanfare() {
+    if (!AC) return; var t = AC.currentTime;
+    [72, 76, 79, 84, 88].forEach(function (m, i) { V(mtof(m), t + i * 0.11, 1.8, 0.1, { rev: 0.6, del: 0.25 }); V(mtof(m) * 2.005, t + i * 0.11, 0.7, 0.03, { rev: 0.4 }); });
+    NZ(t, 1.2, 0.05, { type: 'highpass', f0: 5000, f1: 11000, atk: 0.3, rev: 0.6 });
+  }
+  function sfxUI() { if (!AC) return; var t = AC.currentTime; V(880, t, 0.14, 0.05, { rev: 0.2 }); V(1320, t + 0.045, 0.18, 0.035, { rev: 0.25 }); }
+  function beat2() { if (!AC) return; var t = AC.currentTime; V(58, t, 0.36, 0.3, { lp: 220, f1: 42 }); V(52, t + 0.24, 0.5, 0.22, { lp: 200, f1: 38, rev: 0.2 }); }
+
+  // ---- звуки кат-сцен ----
+  function sfxWhoosh(dir, vol) { if (!AC) return; var t = AC.currentTime; NZ(t, 0.9, vol || 0.18, { type: 'bandpass', f0: dir > 0 ? 300 : 3200, f1: dir > 0 ? 3400 : 300, q: 1.2, atk: 0.35, rev: 0.4 }); }
+  function sfxRiser(dur) { if (!AC) return; var t = AC.currentTime; NZ(t, dur, 0.16, { type: 'bandpass', f0: 250, f1: 6000, q: 1.5, atk: dur * 0.85, rev: 0.5 }); V(120, t, dur, 0.1, { type: 'sawtooth', f1: 900, lp: 600, lp1: 5000, atk: dur * 0.9, det: 10, rev: 0.5 }); }
+  function sfxBoom() { if (!AC) return; var t = AC.currentTime; V(70, t, 1.8, 0.4, { f1: 26, rev: 0.4 }); NZ(t, 1.3, 0.22, { type: 'lowpass', f0: 2500, f1: 110, rev: 0.7 }); }
+  function sfxSwell(root, dur) {           // «хор»: густой аккорд, который медленно разгорается
+    if (!AC) return; var t = AC.currentTime;
+    [0, 4, 7, 12, 16].forEach(function (d) { V(mtof(root + d), t, dur || 3.6, 0.045, { type: 'sawtooth', atk: (dur || 3.6) * 0.35, lp: 400, lp1: 3000, det: 9, rev: 0.7 }); });
+  }
+  function sfxMeteor() { if (!AC) return; var t = AC.currentTime; V(mtof(100), t, 1.0, 0.05, { f1: mtof(82), rev: 0.7, del: 0.3 }); NZ(t, 0.9, 0.035, { type: 'highpass', f0: 6500, f1: 2500, atk: 0.2, rev: 0.5 }); }
+  function sfxThunder() { if (!AC) return; var t = AC.currentTime; NZ(t, 2.6, 0.38, { type: 'lowpass', f0: 520, f1: 60, atk: 0.15, rev: 0.8 }); V(45, t, 2.0, 0.3, { f1: 30 }); }
+  function sfxCrackle() { if (!AC) return; var t = AC.currentTime; NZ(t, 0.22, 0.26, { type: 'highpass', f0: 2000, q: 0.5 }); }
+  function sfxCall() { if (!AC) return; var t = AC.currentTime; V(mtof(86), t, 2.2, 0.07, { rev: 0.8, del: 0.4 }); V(mtof(93), t + 0.45, 2.8, 0.07, { rev: 0.8, del: 0.4 }); V(mtof(98), t + 0.9, 3.2, 0.05, { rev: 0.8, del: 0.4 }); }
+  function sfxPluck(m) { if (!AC) return; var t = AC.currentTime, f = mtof(m); V(f, t, 2.2, 0.07, { type: 'triangle', lp: 2300, lp1: 380, rev: 0.75, del: 0.35 }); V(f * 2, t, 0.6, 0.015, { rev: 0.5 }); }
+  function windOn(vol) {
+    if (!AC || windSrc) return;
+    try {
+      windSrc = AC.createBufferSource(); windSrc.buffer = noiseBuf; windSrc.loop = true;
+      var fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 520; fl.Q.value = 0.8;
+      windGain = AC.createGain(); windGain.gain.setValueAtTime(0.0001, AC.currentTime); windGain.gain.linearRampToValueAtTime(vol, AC.currentTime + 3);
+      windLfo = AC.createOscillator(); var lg = AC.createGain(); windLfo.frequency.value = 0.13; lg.gain.value = 260; windLfo.connect(lg); lg.connect(fl.frequency); windLfo.start();
+      windSrc.connect(fl); fl.connect(windGain); windGain.connect(master); windSrc.start();
+    } catch (e) {}
+  }
+  function windOff() {
+    if (!windSrc) return;
+    try { windGain.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4); windSrc.stop(AC.currentTime + 2); windLfo.stop(AC.currentTime + 2); } catch (e) {}
+    windSrc = null; windLfo = null;
+  }
+
+  // ---- музыка уровней: у каждого уровня своя тема (тональность, темп, тембр) ----
+  var THEMES = [
+    { bpm: 96,  ch: [[57, 60, 64, 69], [53, 57, 60, 65], [60, 64, 67, 72], [55, 59, 62, 67]], tim: 'bell',  bass: 'x...x...', pad: 'triangle', bt: 'sine' },        // 0 фиолетово-розовый: нежный
+    { bpm: 88,  ch: [[52, 55, 59, 64], [48, 55, 59, 64], [55, 59, 62, 67], [50, 57, 62, 66]], tim: 'glass', bass: 'x.......', pad: 'sine', bt: 'sine' },            // 1 бирюзовый: воздушный
+    { bpm: 104, ch: [[50, 53, 57, 62], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64]], tim: 'pluck', bass: 'x..x..x.', pad: 'triangle', bt: 'triangle' },   // 2 индиго: хрустальный
+    { bpm: 120, ch: [[48, 52, 55, 60], [55, 59, 62, 67], [57, 60, 64, 69], [53, 57, 60, 65]], tim: 'saw',   bass: 'x.xxx.x.', pad: 'triangle', bt: 'triangle' },   // 3 оранжевый: бодрый
+    { bpm: 126, ch: [[50, 53, 57, 62], [46, 50, 53, 58], [55, 58, 62, 67], [57, 61, 64, 69]], tim: 'saw',   bass: 'xxxxxxxx', pad: 'sawtooth', bt: 'sawtooth' },   // 4 красный шторм: напряжённый
+    { bpm: 108, ch: [[60, 64, 67, 72], [59, 62, 67, 71], [57, 60, 64, 69], [53, 57, 60, 65]], tim: 'warm',  bass: 'x...x...', pad: 'triangle', bt: 'sine' },        // 5 розово-фиолетовый: тёплый
+    { bpm: 62,  ch: [[50, 54, 57, 62], [57, 61, 64, 69], [47, 54, 59, 62], [55, 59, 62, 67]], tim: 'glass', bass: 'x.......', pad: 'sine', bt: 'sine' }             // 6 тихий час
+  ];
+  var ARP = [0, 1, 2, 3, 2, 1, 2, 3];
+  function arpNote(th, f, t0, boss) {
+    switch (th.tim) {
+      case 'bell':  V(f, t0, 1.1, 0.05, { rev: 0.45, del: 0.18 }); V(f * 2.76, t0, 0.3, 0.012, { rev: 0.3 }); break;
+      case 'glass': V(f, t0, 1.3, 0.045, { rev: 0.65, del: 0.32 }); V(f * 1.5, t0 + 0.01, 0.9, 0.02, { rev: 0.5 }); break;
+      case 'pluck': V(f, t0, 0.55, 0.06, { type: 'triangle', lp: 2600, lp1: 450, rev: 0.3, del: 0.2 }); break;
+      case 'saw':   V(f, t0, 0.32, boss ? 0.045 : 0.04, { type: 'sawtooth', lp: 2800, lp1: 650, det: 7, rev: 0.22 }); break;
+      default:      V(f, t0, 0.95, 0.055, { type: 'triangle', rev: 0.5, del: 0.2 }); V(f * 2, t0, 0.4, 0.014, { rev: 0.3 });
+    }
+  }
+  function music() {                       // музыка во время игры
+    if (!AC || state !== 'play') return;
+    var th = THEMES[L().music], boss = phase === 'boss' || phase === 'clear', now = AC.currentTime, sl = 60 / (th.bpm * (boss ? 1.18 : 1)) / 2;
+    if (nextNoteT < now - 0.5) nextNoteT = now + 0.05;
+    while (nextNoteT < now + 0.18) {
+      var bar = ms >> 3, s8 = ms & 7, ch = th.ch[bar & 3], t0 = nextNoteT;
+      if (s8 === 0) ch.forEach(function (m, k) { V(mtof(m), t0 + k * 0.03, sl * 8.5, 0.018, { type: th.pad, atk: sl * 2.5, lp: 1400, det: 6, rev: 0.5 }); });
+      arpNote(th, mtof(ch[ARP[s8]] + 12), t0, boss);
+      if (th.bass.charAt(s8) === 'x') V(mtof(ch[0] - 12), t0, sl * 2.2, 0.085, { type: th.bt, lp: 600, rev: 0.1 });
+      if (boss) { if ((s8 & 1) === 0) V(130, t0, 0.2, 0.13, { f1: 44, lp: 220 }); else NZ(t0, 0.05, 0.02, { type: 'highpass', f0: 7000 }); }
+      ms++; nextNoteT += sl;
+    }
+  }
+  function cineMusic(th, mood) {           // музыка в кат-сценах: медленные аккорды и редкие ноты; mood 0 — тихо, 1 — обычно, 2 — полно
+    if (!AC) return;
+    var now = AC.currentTime, sl = 60 / th.bpm / 2 * 1.5;
+    if (nextPadT < now - 0.5) nextPadT = now + 0.05;
+    while (nextPadT < now + 0.2) {
+      var bar = padIdx >> 3, s8 = padIdx & 7, ch = th.ch[bar & 3], t0 = nextPadT;
+      if (s8 === 0) {
+        ch.forEach(function (m, k) { V(mtof(m), t0 + k * 0.05, sl * 8.6, 0.022 + 0.01 * mood, { type: th.pad, atk: 1.2, lp: 1500, det: 7, rev: 0.6 }); });
+        if (mood > 0) V(mtof(ch[0] - 12), t0, sl * 4, 0.07, { type: th.bt, lp: 500, rev: 0.2 });
+      }
+      if (mood > 0 && s8 % (mood > 1 ? 1 : 2) === 0) arpNote(th, mtof(ch[ARP[s8]] + (mood > 1 ? 12 : 0)), t0, false);
+      padIdx++; nextPadT += sl;
+    }
+  }
+  $('mute').onclick = function () { muted = !muted; this.classList.toggle('off', muted); if (master) master.gain.value = muted ? 0 : 0.9; };
+
+  // =====================================================================
+  //   ПАЛИТРА НЕБА
+  // =====================================================================
+  function palSet() { return { bg: new THREE.Color(), a: new THREE.Color(), b: new THREE.Color(), ring: new THREE.Color(), edge: new THREE.Color() }; }
+  var palCur = palSet(), palTgt = palSet();
+  function setPalette(p, instant) {
+    ['bg', 'a', 'b', 'ring', 'edge'].forEach(function (k) { palTgt[k].set(p[k]); if (instant) palCur[k].copy(palTgt[k]); });
+  }
+  setPalette(LVL[0].pal, true);
+
+  // =====================================================================
+  //   ФОН
+  // =====================================================================
+  var skyGroup = new THREE.Group(); scene.add(skyGroup);
+  (function () {
+    var n = 900, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) {
+      var u = Math.random() * 6.2832, v = Math.acos(2 * Math.random() - 1), r = 600;
+      pos[i * 3] = r * Math.sin(v) * Math.cos(u); pos[i * 3 + 1] = r * Math.sin(v) * Math.sin(u); pos[i * 3 + 2] = r * Math.cos(v);
+      var k = 0.4 + Math.random() * 0.6, warm = Math.random() < 0.3;
+      col[i * 3] = k; col[i * 3 + 1] = warm ? k * 0.85 : k * 0.9; col[i * 3 + 2] = warm ? k * 0.7 : k;
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var p = new THREE.Points(g, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, map: texWhite, vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    p.frustumCulled = false; skyGroup.add(p);
+  })();
+  var nebulae = [], nebGroup = new THREE.Group(); scene.add(nebGroup);      // группа нужна, чтобы в финальной кат-сцене поворачивать туманности вслед за камерой
+  [[-120, 40, -300, 520, 0.3], [150, -30, -330, 600, 0.32], [40, 110, -360, 420, 0.2], [-170, -90, -320, 480, 0.22]].forEach(function (d) {
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texWhite, transparent: true, opacity: d[4], depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    sp.position.set(d[0], d[1], d[2]); sp.scale.set(d[3], d[3], 1); sp.userData.base = d[4]; nebGroup.add(sp); nebulae.push(sp);
+  });
+
+  var SN = 320, sPos = new Float32Array(SN * 6), sCol = new Float32Array(SN * 6), sHead = [];
+  for (var si = 0; si < SN; si++) {
+    var ang = Math.random() * 6.2832, rad = 4 + Math.random() * 16;
+    sHead.push({ x: Math.cos(ang) * rad * 1.15, y: Math.sin(ang) * rad * 0.8, z: -rnd(0, 150) });
+    var kk0 = 0.35 + Math.random() * 0.65, pk0 = Math.random() < 0.4;
+    sCol[si * 6] = pk0 ? kk0 : kk0 * 0.9; sCol[si * 6 + 1] = pk0 ? kk0 * 0.55 : kk0 * 0.85; sCol[si * 6 + 2] = pk0 ? kk0 * 0.8 : kk0;
+  }
+  var sGeo = new THREE.BufferGeometry();
+  sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+  var streaks = new THREE.LineSegments(sGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  streaks.frustumCulled = false; scene.add(streaks);
+
+  var rings = [], RING_N = 9, RING_GAP = 18, ringMat = new THREE.LineBasicMaterial({ color: 0x7a4ad0, transparent: true, opacity: 0.55 });
+  (function () {
+    var pts = []; for (var k = 0; k < 64; k++) { var a = k / 64 * 6.2832; pts.push(new THREE.Vector3(Math.cos(a) * 12, Math.sin(a) * 12, 0)); }
+    var geo = new THREE.BufferGeometry().setFromPoints(pts);
+    for (var r = 0; r < RING_N; r++) { var l = new THREE.LineLoop(geo, ringMat); l.position.z = -r * RING_GAP; l.userData.z = -r * RING_GAP; scene.add(l); rings.push(l); }
+  })();
+
+  // ---------- вспышки и хвост ----------
+  var BN = 620, bPos = new Float32Array(BN * 3), bCol = new Float32Array(BN * 3), bVel = new Float32Array(BN * 3),
+      bBase = new Float32Array(BN * 3), bLife = new Float32Array(BN), bScroll = new Float32Array(BN), bDecay = new Float32Array(BN), bIdx = 0;
+  for (var bi = 0; bi < BN; bi++) bPos[bi * 3 + 1] = -9999;
+  var bGeo = new THREE.BufferGeometry();
+  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3)); bGeo.setAttribute('color', new THREE.BufferAttribute(bCol, 3));
+  var bMat = new THREE.PointsMaterial({ size: 0.5, map: texWhite, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  var bPts = new THREE.Points(bGeo, bMat);
+  bPts.frustumCulled = false; scene.add(bPts);
+  function burst(x, y, z, c, n, spd, scroll, decay) {
+    for (var k = 0; k < n; k++) {
+      var i = bIdx; bIdx = (bIdx + 1) % BN;
+      var a = Math.random() * 6.2832, b = Math.acos(2 * Math.random() - 1), s = spd * (0.35 + Math.random() * 0.65);
+      bPos[i * 3] = x; bPos[i * 3 + 1] = y; bPos[i * 3 + 2] = z;
+      bVel[i * 3] = Math.sin(b) * Math.cos(a) * s; bVel[i * 3 + 1] = Math.sin(b) * Math.sin(a) * s; bVel[i * 3 + 2] = Math.cos(b) * s;
+      bBase[i * 3] = c[0]; bBase[i * 3 + 1] = c[1]; bBase[i * 3 + 2] = c[2];
+      bLife[i] = 1; bScroll[i] = scroll; bDecay[i] = decay;
+    }
+  }
+  function updBursts(dt, sp) {
+    for (var i = 0; i < BN; i++) {
+      if (bLife[i] > 0) {
+        bLife[i] -= dt * bDecay[i];
+        var l = bLife[i] > 0 ? bLife[i] : 0;
+        bPos[i * 3] += bVel[i * 3] * dt; bPos[i * 3 + 1] += bVel[i * 3 + 1] * dt; bPos[i * 3 + 2] += bVel[i * 3 + 2] * dt + sp * bScroll[i] * dt;
+        bCol[i * 3] = bBase[i * 3] * l; bCol[i * 3 + 1] = bBase[i * 3 + 1] * l; bCol[i * 3 + 2] = bBase[i * 3 + 2] * l;
+      } else { bCol[i * 3] = bCol[i * 3 + 1] = bCol[i * 3 + 2] = 0; }
+    }
+    bGeo.attributes.position.needsUpdate = true; bGeo.attributes.color.needsUpdate = true;
+  }
+  var C_PINK = [1, 0.45, 0.72], C_GOLD = [1, 0.82, 0.45], C_VIO = [0.65, 0.4, 1], C_CY = [0.45, 0.9, 1];
+
+  // =====================================================================
+  //   МОДЕЛИ
+  // =====================================================================
+  var hs = new THREE.Shape();
+  hs.moveTo(0, -1.0);
+  hs.bezierCurveTo(-0.3, -0.65, -1.1, -0.2, -1.0, 0.4);
+  hs.bezierCurveTo(-0.92, 0.95, -0.25, 1.05, 0, 0.55);
+  hs.bezierCurveTo(0.25, 1.05, 0.92, 0.95, 1.0, 0.4);
+  hs.bezierCurveTo(1.1, -0.2, 0.3, -0.65, 0, -1.0);
+  var heartGeo = new THREE.ExtrudeGeometry(hs, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.13, bevelSegments: 4, curveSegments: 18 });
+  heartGeo.center();
+
+  var st = new THREE.Shape(), si2;
+  for (si2 = 0; si2 < 10; si2++) {
+    var rr0 = si2 % 2 ? 0.46 : 1.0, aa = si2 / 10 * 6.2832 + Math.PI / 2;
+    if (si2 === 0) st.moveTo(Math.cos(aa) * rr0, Math.sin(aa) * rr0); else st.lineTo(Math.cos(aa) * rr0, Math.sin(aa) * rr0);
+  }
+  st.closePath();
+  var starGeo = new THREE.ExtrudeGeometry(st, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 2 });
+  starGeo.center();
+  var icoGeo = new THREE.IcosahedronGeometry(1, 0), icoEdges = new THREE.EdgesGeometry(icoGeo);
+
+  var heartMat = new THREE.MeshPhongMaterial({ color: 0xff4f93, emissive: 0x8a1040, specular: 0xffc0dc, shininess: 70 });
+  var starMat = new THREE.MeshPhongMaterial({ color: 0xffd27a, emissive: 0x9a6a14, specular: 0xffffff, shininess: 90 });
+  var crysMat = new THREE.MeshPhongMaterial({ color: 0x3b1d70, emissive: 0x20104a, specular: 0x9a7cff, shininess: 70, flatShading: true });
+  var crysEdgeMat = new THREE.LineBasicMaterial({ color: 0xa97dff });
+  var magMat = new THREE.MeshPhongMaterial({ color: 0x6fe3ff, emissive: 0x1a6a8a, specular: 0xffffff, shininess: 90 });
+  function glowMat(tex, op) { return new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }); }
+  var glowPinkMat = glowMat(texPink, 0.85), glowGoldMat = glowMat(texGold, 0.95), glowVioMat = glowMat(texViolet, 0.55), glowCyMat = glowMat(texCyan, 0.8);
+
+  // «герой»: наше сердце (розовое) и сердце-мальчик (синее). Не такие, как обычные сердечки: жемчужное ядро, светящийся контур,
+  // кольцо с искрами, которое крутится вокруг
+  function makeHero(P) {
+    var g = new THREE.Group(), U = { group: g, P: P }, k;
+    U.core = new THREE.Mesh(heartGeo, new THREE.MeshPhongMaterial({ color: P.core, emissive: P.emis, emissiveIntensity: 0.15, specular: 0xffffff, shininess: 90 }));
+    U.core.scale.setScalar(0.56); g.add(U.core);
+    U.shell = new THREE.Mesh(heartGeo, new THREE.MeshBasicMaterial({ color: P.aura, transparent: true, opacity: 0.4, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    U.shell.scale.setScalar(0.7); g.add(U.shell);
+    U.glow = new THREE.Sprite(glowMat(P.tex, 0.55)); U.glow.scale.set(4.8, 4.8, 1); U.glow.position.z = -0.5; g.add(U.glow);
+    U.ringG = new THREE.Group(); U.ringG.rotation.x = 1.15; g.add(U.ringG);
+    U.ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.03, 6, 56), new THREE.MeshBasicMaterial({ color: P.ring, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    U.ringG.add(U.ring); U.sp = [];
+    for (k = 0; k < 3; k++) {
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFlare, color: P.ring, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      sp.scale.set(0.9, 0.9, 1); U.ringG.add(sp); U.sp.push(sp);
+    }
+    return U;
+  }
+  function updHero(U, t, boost) {          // boost 0..1: ярче, быстрее кольцо
+    var b = boost || 0, k, a;
+    U.ringG.rotation.y = t * (1.3 + b * 2); U.ringG.rotation.z = Math.sin(t * 0.7) * 0.25;
+    for (k = 0; k < 3; k++) { a = t * (2.4 + b * 2) + k * 2.094; U.sp[k].position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0); U.sp[k].scale.setScalar((0.7 + 0.35 * Math.sin(t * 5 + k * 2)) * (1 + b * 0.5)); }
+    U.ring.material.opacity = 0.55 + 0.3 * b; U.glow.material.opacity = 0.5 + 0.35 * b; U.shell.material.opacity = 0.35 + 0.3 * b;
+    U.core.scale.setScalar(0.56 * (1 + 0.06 * Math.sin(t * 6) + 0.06 * b));
+  }
+  var heroP = makeHero({ core: 0xe0709a, emis: 0xff5f9e, aura: 0xff7ab8, ring: 0xffe2a8, tex: texPink });
+  var heroB = makeHero({ core: 0x7aa8f0, emis: 0x2f6bff, aura: 0x6aaeff, ring: 0xb4dcff, tex: texCyan });
+  heroB.group.visible = false;
+  var player = heroP.group;
+  var pLight = new THREE.PointLight(0xff6fa8, 0.9, 14); pLight.position.z = 1.2; player.add(pLight);
+  var shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.35, 18, 14), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+  shieldMesh.visible = false; player.add(shieldMesh);
+  var magRing = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.05, 6, 44), new THREE.MeshBasicMaterial({ color: 0x7fe9ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  magRing.visible = false; player.add(magRing);
+  scene.add(player); scene.add(heroB.group);
+
+  // ---------- пулы объектов ----------
+  var pools = { heart: [], star: [], crystal: [], magnet: [], laser: [], comet: [] }, live = [];
+  function mkHeart() {
+    var g = new THREE.Group(), m = new THREE.Mesh(heartGeo, heartMat); m.scale.setScalar(0.42); g.add(m);
+    var s = new THREE.Sprite(glowPinkMat); s.scale.set(2.8, 2.8, 1); g.add(s); g.userData = { type: 'heart', r: 0.95 }; return g;
+  }
+  function mkStar() {
+    var g = new THREE.Group(), m = new THREE.Mesh(starGeo, starMat); m.scale.setScalar(0.75); g.add(m);
+    var s = new THREE.Sprite(glowGoldMat); s.scale.set(5, 5, 1); g.add(s); g.userData = { type: 'star', r: 1.2 }; return g;
+  }
+  function mkCrystal() {
+    var g = new THREE.Group(), body = new THREE.Group();
+    body.add(new THREE.Mesh(icoGeo, crysMat)); body.add(new THREE.LineSegments(icoEdges, crysEdgeMat));
+    g.add(body); var s = new THREE.Sprite(glowVioMat); s.scale.set(4.2, 4.2, 1); g.add(s);
+    g.userData = { type: 'crystal', r: 1, body: body }; return g;
+  }
+  var magGeo = (function () { var arc = Math.PI * 1.25, g = new THREE.TorusGeometry(0.7, 0.26, 10, 24, arc); g.rotateZ(-Math.PI / 2 - arc / 2); return g; })();
+  function mkMagnet() {
+    var g = new THREE.Group(), m = new THREE.Mesh(magGeo, magMat); g.add(m);
+    var s = new THREE.Sprite(glowCyMat); s.scale.set(4.4, 4.4, 1); g.add(s); g.userData = { type: 'magnet', r: 1.1, body: m }; return g;
+  }
+  var boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  function mkLaser() {
+    var g = new THREE.Group();
+    var core = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({ color: 0xeafcff, transparent: true }));
+    var halo = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({ color: 0x4fd3ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(halo); g.add(core); g.userData = { type: 'laser', r: 0.3, core: core, halo: halo }; return g;
+  }
+  var cometGeo = new THREE.SphereGeometry(0.55, 12, 10);
+  function mkComet() {
+    var g = new THREE.Group(), m = new THREE.Mesh(cometGeo, new THREE.MeshBasicMaterial({ color: 0xdff6ff })); g.add(m);
+    var s = new THREE.Sprite(glowCyMat); s.scale.set(4.6, 4.6, 1); g.add(s);
+    var tr = []; for (var k = 0; k < 6; k++) { var t = new THREE.Sprite(glowCyMat); t.scale.setScalar(3.2 - k * 0.45); g.add(t); tr.push(t); }
+    g.userData = { type: 'comet', r: 0.75, trail: tr }; return g;
+  }
+  (function () {
+    function fill(type, n, fn) { for (var k = 0; k < n; k++) { var o = fn(); o.visible = false; scene.add(o); pools[type].push(o); } }
+    fill('heart', 56, mkHeart); fill('star', 4, mkStar); fill('crystal', 60, mkCrystal);
+    fill('magnet', 3, mkMagnet); fill('laser', 6, mkLaser); fill('comet', 8, mkComet);
+  })();
+  function spawn(type, x, y, z, extra) {
+    var pool = pools[type], o = null, k;
+    for (k = 0; k < pool.length; k++) if (!pool[k].userData.on) { o = pool[k]; break; }
+    if (!o) return null;
+    var d = o.userData;
+    d.on = true; d.x = x; d.y = y; d.z = z; d.t = Math.random() * 6; d.mov = null; d.zx = 0; d.vx = 0; d.vy = 0; d.armed = false; d.size = 0;
+    if (extra) for (var key in extra) d[key] = extra[key];
+    if (type === 'crystal') {
+      var s = d.size || rnd(0.82, 1.05); d.r = s; d.body.scale.set(s, s * rnd(1.1, 1.4), s);
+      d.body.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+    }
+    if (type === 'laser') {
+      var Ln = d.orient === 'h' ? 2 * BX + 5 : 2 * BY + 5, th = 0.3;
+      d.core.scale.set(d.orient === 'h' ? Ln : th, d.orient === 'h' ? th : Ln, th);
+      d.halo.scale.set(d.orient === 'h' ? Ln : 1.1, d.orient === 'h' ? 1.1 : Ln, 1.1);
+    }
+    o.position.set(x, y, z); o.visible = true; live.push(o); return o;
+  }
+  function release(o) {
+    o.visible = false; o.userData.on = false;
+    var i = live.indexOf(o); if (i >= 0) { live[i] = live[live.length - 1]; live.pop(); }
+  }
+  function clearLive(withBurst) {
+    while (live.length) { var o = live[live.length - 1]; if (withBurst) burst(o.position.x, o.position.y, o.position.z, C_VIO, 6, 6, 0, 1.6); release(o); }
+  }
+
+  // =====================================================================
+  //   СОЗВЕЗДИЯ (боссы и герои кат-сцен)
+  // =====================================================================
+  var Y_AXIS = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3(), tmpC = new THREE.Color();
+  var cylGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), coreGeo = new THREE.SphereGeometry(0.3, 10, 8);
+  var conGroups = [], CON_NAMES = CONFIG.levels.filter(function (l) { return l.con; }).map(function (l) { return l.con; });
+  function makeCon(def, idx) {
+    var g = new THREE.Group(), U = { stars: [], edges: [], warm: 0, alpha: 1, flash: 0, labelA: 0, thick: 2.4, def: def, idx: idx }, n = def.stars.length, cx = 0, cy = 0;
+    def.stars.forEach(function (p) { cx += p[0]; cy += p[1]; }); cx /= n; cy /= n;
+    def.stars.forEach(function (p, k) {
+      var pos = new THREE.Vector3((p[0] - cx) * CS, (p[1] - cy) * CS, Math.sin(k * 2.31 + idx * 1.7) * CS * 0.5);
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFlare, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      sp.position.copy(pos);
+      var core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, fog: false })); core.position.copy(pos);
+      g.add(sp); g.add(core);
+      U.stars.push({ pos: pos, base: pos.clone(), sp: sp, core: core, size: (k === def.key ? 6.6 : 4.4), on: 1, tgt: 1, pop: 0, phase: k * 1.7, lit: true, rank: 0 });
+    });
+    def.lines.forEach(function (l) {
+      var m = new THREE.Mesh(cylGeo, new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      g.add(m);
+      U.edges.push({ mesh: m, prog: 1, ia: l[0], ib: l[1] });
+    });
+    var halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: texWhite, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.3 }));
+    halo.scale.set(50, 50, 1); halo.position.z = -5; g.add(halo); U.halo = halo;
+    var lab = labelSprite(CON_NAMES[idx]); lab.position.set(0, -CS * 2.75, 0); g.add(lab); U.label = lab;
+    g.userData = U; g.visible = false; scene.add(g); return g;
+  }
+  CONS.forEach(function (d, i) { conGroups.push(makeCon(d, i)); });
+
+  var C_STAR_COOL = new THREE.Color(), C_STAR_WARM = new THREE.Color(0xffe3a8), C_LINE_WARM = new THREE.Color(0xffd29a);
+  // обновление вида созвездия: dist — расстояние до камеры (чтобы линии были одной толщины на экране)
+  // U.pose(U, t) — необязательная функция «позы»: двигает звёзды (крылья, шея, хвост), линии тянутся за ними
+  function updCon(g, t, dt, dist) {
+    var U = g.userData, gs = g.scale.x, pxs = 2 * dist * Math.tan(camera.fov * Math.PI / 360) / H, rad = 1.25 * pxs * U.thick / gs, k = 1 - Math.exp(-dt * 8), i, s, e, w = U.warm;
+    if (U.pose) U.pose(U, t);
+    C_STAR_COOL.copy(palCur.edge).lerp(tmpC.set(0xffffff), 0.5);
+    for (i = 0; i < U.stars.length; i++) {
+      s = U.stars[i]; s.on += (s.tgt - s.on) * k; s.pop = Math.max(0, s.pop - dt * 1.6);
+      var tw = 1 + 0.12 * Math.sin(t * 3 + s.phase), sz = s.size * (0.3 + 0.7 * s.on) * tw * (1 + s.pop * 0.9 + U.flash * 0.35);
+      s.sp.position.copy(s.pos); s.core.position.copy(s.pos);
+      s.sp.scale.set(sz, sz, 1); s.sp.material.opacity = (0.12 + 0.88 * s.on) * U.alpha;
+      s.sp.material.color.copy(C_STAR_COOL).lerp(C_STAR_WARM, w);
+      s.core.visible = s.on > 0.4 && U.alpha > 0.02; s.core.scale.setScalar((0.8 + s.pop * 1.2) * Math.max(0.4, dist / 60) / gs); s.core.material.opacity = U.alpha;
+    }
+    for (i = 0; i < U.edges.length; i++) {
+      e = U.edges[i];
+      var vis = e.prog > 0.001 && U.alpha > 0.02;
+      e.mesh.visible = vis; if (!vis) continue;
+      var a = U.stars[e.ia].pos, b = U.stars[e.ib].pos;
+      tmpV.subVectors(b, a); var len = tmpV.length(); if (len < 1e-4) { e.mesh.visible = false; continue; } tmpV.multiplyScalar(1 / len);
+      e.mesh.quaternion.setFromUnitVectors(Y_AXIS, tmpV);
+      e.mesh.scale.set(rad, len * e.prog, rad);
+      e.mesh.position.set(a.x + tmpV.x * len * e.prog * 0.5, a.y + tmpV.y * len * e.prog * 0.5, a.z + tmpV.z * len * e.prog * 0.5);
+      var on = Math.min(U.stars[e.ia].on, U.stars[e.ib].on);
+      e.mesh.material.color.copy(palCur.edge).lerp(C_LINE_WARM, w);
+      e.mesh.material.opacity = (0.1 + 0.8 * on) * U.alpha * (0.85 + 0.15 * Math.sin(t * 5 + i));
+    }
+    U.flash = Math.max(0, U.flash - dt * 1.6);
+    U.halo.material.color.copy(palCur.a).lerp(C_STAR_WARM, w * 0.7); U.halo.material.opacity = (0.16 + 0.12 * Math.sin(t * 1.3) + U.flash * 0.25) * U.alpha;
+    U.label.material.opacity = U.labelA * U.alpha;
+  }
+  function conStarWorld(g, k, out) { g.updateMatrixWorld(true); out.copy(g.userData.stars[k].pos); return g.localToWorld(out); }
+
+  // =====================================================================
+  //   БОЛЬШОЕ СЕРДЦЕ (только для финальной кат-сцены)
+  // =====================================================================
+  function pillowHeart(U, V, T) {       // гладкое «надутое» сердце-подушка
+    var pts = hs.getSpacedPoints(U), pos = [], idx = [], i, j;
+    pos.push(0, 0, T);
+    for (j = 1; j < V; j++) { var v = j / V * Math.PI, sv = Math.pow(Math.sin(v), 0.62), z = Math.cos(v) * T; for (i = 0; i < U; i++) pos.push(pts[i].x * sv, pts[i].y * sv, z); }
+    pos.push(0, 0, -T);
+    var back = 1 + (V - 1) * U;
+    function ring(j2, i2) { return 1 + (j2 - 1) * U + (i2 % U); }
+    for (i = 0; i < U; i++) idx.push(0, ring(1, i + 1), ring(1, i));
+    for (j = 1; j < V - 1; j++) for (i = 0; i < U; i++) { var a = ring(j, i), b = ring(j, i + 1), c = ring(j + 1, i), d = ring(j + 1, i + 1); idx.push(a, b, c, b, d, c); }
+    for (i = 0; i < U; i++) idx.push(back, ring(V - 1, i), ring(V - 1, i + 1));
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  var RC = new THREE.Vector3(0, 0, -40);                // центр финальной кат-сцены
+  var bigHeart = new THREE.Group(), bhSpin = new THREE.Group(), bhDustHold = new THREE.Group();
+  bigHeart.visible = false; bigHeart.position.copy(RC); scene.add(bigHeart); bigHeart.add(bhSpin); bigHeart.add(bhDustHold);
+  var BHS = 8.5, bhGeo = pillowHeart(96, 36, 0.58), bhGeoLo = pillowHeart(40, 18, 0.58);
+  var bhCore = new THREE.Mesh(bhGeo, new THREE.MeshPhongMaterial({ color: 0xff4d96, emissive: 0x5a0c34, specular: 0x99486e, shininess: 60, fog: false }));
+  bhCore.scale.setScalar(BHS); bhSpin.add(bhCore);
+  var bhShell = new THREE.Mesh(bhGeoLo, new THREE.MeshBasicMaterial({ color: 0xffa6d0, wireframe: true, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  bhShell.scale.setScalar(BHS * 1.1); bhSpin.add(bhShell);
+  var bhDust, bhEnd, bhStart, bhSw, bhDelay, bhSpark, bhRings = [], bhMini = new THREE.Group(), bhHalo1, bhHalo2, bhLight, bhParts = new THREE.Group(), BHN = 3200;
+  bigHeart.add(bhParts);
+  (function () {
+    var src = bhGeo.attributes.position, pos = new Float32Array(BHN * 3), col = new Float32Array(BHN * 3), i, j;
+    bhEnd = new Float32Array(BHN * 3); bhStart = new Float32Array(BHN * 3); bhSw = new Float32Array(BHN * 3); bhDelay = new Float32Array(BHN);
+    for (i = 0; i < BHN; i++) {
+      j = (Math.random() * src.count) | 0; var f = BHS * (1.08 + Math.random() * 0.3);
+      bhEnd[i * 3] = src.getX(j) * f; bhEnd[i * 3 + 1] = src.getY(j) * f; bhEnd[i * 3 + 2] = src.getZ(j) * f;
+      var r = Math.random(), c = r < 0.6 ? [1, 0.45, 0.72] : (r < 0.85 ? [1, 0.85, 0.6] : [1, 1, 1]), k = 0.55 + Math.random() * 0.45;
+      col[i * 3] = c[0] * k; col[i * 3 + 1] = c[1] * k; col[i * 3 + 2] = c[2] * k;
+      bhSw[i * 3] = rnd(-14, 14); bhSw[i * 3 + 1] = rnd(-14, 14); bhSw[i * 3 + 2] = rnd(-14, 14); bhDelay[i] = Math.random() * 1.6;
+    }
+    pos.set(bhEnd);
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    bhDust = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.42, map: texWhite, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    bhDust.frustumCulled = false; bhDust.visible = false; bhDustHold.add(bhDust);
+    var m = 260, p2 = new Float32Array(m * 3), c2 = new Float32Array(m * 3);
+    for (i = 0; i < m; i++) {
+      var a = Math.random() * 6.2832, b = Math.acos(2 * Math.random() - 1), rr = BHS * (1.3 + Math.random() * 1.4);
+      p2[i * 3] = rr * Math.sin(b) * Math.cos(a); p2[i * 3 + 1] = rr * Math.sin(b) * Math.sin(a) * 0.9; p2[i * 3 + 2] = rr * Math.cos(b);
+      c2[i * 3] = 1; c2[i * 3 + 1] = 0.8 + Math.random() * 0.2; c2[i * 3 + 2] = 0.7 + Math.random() * 0.3;
+    }
+    var g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(p2, 3)); g2.setAttribute('color', new THREE.BufferAttribute(c2, 3));
+    bhSpark = new THREE.Points(g2, new THREE.PointsMaterial({ size: 1.1, map: texWhite, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    bhSpark.frustumCulled = false; bhParts.add(bhSpark);
+    [[15.5, 3.2, 0.35, 0.1], [19.5, 3.0, -0.5, -0.07], [23, 2.6, 0.9, 0.05]].forEach(function (d) {
+      var cnt = 520, pp = new Float32Array(cnt * 3), cc = new Float32Array(cnt * 3);
+      for (var u = 0; u < cnt; u++) {
+        var ag = Math.random() * 6.2832, rd = d[0] + Math.random() * d[1], kk = 0.4 + Math.random() * 0.6, gold = Math.random() < 0.5;
+        pp[u * 3] = Math.cos(ag) * rd; pp[u * 3 + 1] = (Math.random() - 0.5) * 0.9; pp[u * 3 + 2] = Math.sin(ag) * rd;
+        cc[u * 3] = kk; cc[u * 3 + 1] = gold ? kk * 0.8 : kk * 0.55; cc[u * 3 + 2] = gold ? kk * 0.5 : kk * 0.8;
+      }
+      var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); gg.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+      var pts = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.38, map: texWhite, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      pts.frustumCulled = false; var holder = new THREE.Group(); holder.rotation.x = d[2]; holder.rotation.z = d[2] * 0.4; holder.add(pts); holder.userData.w = d[3];
+      bhParts.add(holder); bhRings.push(holder);
+    });
+    var mh = new THREE.MeshPhongMaterial({ color: 0xff7ab0, emissive: 0x80204a, fog: false, shininess: 80 });
+    for (i = 0; i < 18; i++) {
+      var hm = new THREE.Mesh(heartGeo, mh), an = i / 18 * 6.2832; hm.scale.setScalar(0.75);
+      hm.position.set(Math.cos(an) * 18, Math.sin(an * 3) * 1.2, Math.sin(an) * 18); bhMini.add(hm);
+    }
+    bhMini.rotation.x = -0.25; bhParts.add(bhMini);
+    bhHalo1 = new THREE.Sprite(new THREE.SpriteMaterial({ map: texPink, transparent: true, opacity: 0.6, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); bhHalo1.scale.set(78, 78, 1); bhParts.add(bhHalo1);
+    bhHalo2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGold, transparent: true, opacity: 0.45, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); bhHalo2.scale.set(40, 40, 1); bhParts.add(bhHalo2);
+    bhLight = new THREE.PointLight(0xff8ab8, 0, 140); scene.add(bhLight);     // свет всегда в сцене (чтобы не перекомпилировались шейдеры), яркость 0 пока не нужен
+  })();
+
+  // звёздная пыль вокруг созвездия в кат-сценах уровней
+  var cineDust = (function () {
+    var n = 520, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.2832, b = Math.acos(2 * Math.random() - 1), r = 12 + Math.random() * 22, k = 0.4 + Math.random() * 0.6, gold = Math.random() < 0.6;
+      pos[i * 3] = r * Math.sin(b) * Math.cos(a); pos[i * 3 + 1] = r * Math.sin(b) * Math.sin(a) * 0.7; pos[i * 3 + 2] = r * Math.cos(b);
+      col[i * 3] = k; col[i * 3 + 1] = gold ? k * 0.85 : k * 0.6; col[i * 3 + 2] = gold ? k * 0.55 : k * 0.85;
+    }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var p = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.55, map: texWhite, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    p.frustumCulled = false; p.visible = false; scene.add(p); return p;
+  })();
+
+  // =====================================================================
+  //   ПОЛЕ И СОСТОЯНИЕ
+  // =====================================================================
+  var GX = [], GY = [], BX = 3, BY = 3, SPAWN = 130;
+  function setupGrid() {
+    portrait = W / H < 0.85;
+    if (portrait) { GX = [-2, 0, 2]; GY = [-3, -1, 1, 3]; camZ = 11; baseFov = 68; }
+    else { GX = [-4, -2, 0, 2, 4]; GY = [-2, 0, 2]; camZ = 9; baseFov = 62; }
+    BX = GX[GX.length - 1] + 0.6; BY = GY[GY.length - 1] + 0.6;
+  }
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); setupGrid();
+  }
+  window.addEventListener('resize', resize);
+
+  var state = 'menu', phase = 'run', lvl = 0, speed = 14, dm = 1, diff = 0, dist = 0, lvlDist = 0, score = 0, hearts = 0, stars = 0, lives = CONFIG.maxLives, combo = 0;
+  var inv = 0, shake = 0, nextIn = 0, firstPat = true, msIdx = 0, toastT = null, cardT = null, cometT = 5;
+  var shield = false, magnetT = 0, dashT = 0, dashCD = 0, mapSel = 0;
+  var bossT = 0, bossWaves = 0, waveSpawned = 0, wavePass = [], bossHP = 1, clearT = 0, finTypeTimer = null, cine = null, cineOn = false, nebBoost = 1, hbT = 0, heartBoost = 0;
+  var px = 0, py = 0, tx = 0, ty = 0, DASH_T = 0.55, DASH_CD = 5;
+
+  function L() { return LVL[lvl]; }
+  function T() { return CONFIG.levels[lvl]; }
+  function bossScale() { return portrait ? 1.4 : 2.2; }    // босс далеко, поэтому его делаем крупнее (в горизонтальном режиме ещё крупнее)
+
+  function renderLives() {
+    var s = '';
+    for (var k = 0; k < CONFIG.maxLives; k++) s += k < lives ? '♥' : '<span class="lost">♥</span>';
+    $('lives').innerHTML = s;
+  }
+  function renderScore() {
+    $('score').textContent = Math.floor(score);
+    $('scoreSub').textContent = '♥ ' + hearts + (stars ? '   ★ ' + stars : '');
+  }
+  function renderChips() {
+    $('chShield').classList.toggle('off', !shield);
+    $('chMagnet').classList.toggle('off', magnetT <= 0); $('chMagnet').textContent = 'магнит ' + Math.ceil(magnetT);
+  }
+  function toast(text) {
+    var t = $('toast'); t.textContent = text; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 3000);
+  }
+  function showCard(i) {
+    var c = CONFIG.levels[i];
+    $('cN').textContent = i === NL - 1 ? 'Финал' : 'Уровень ' + (LVL[i].g + 1); $('cT').textContent = c.name; $('cP').textContent = c.intro; $('cH').textContent = c.hint || '';
+    $('card').classList.add('show'); clearTimeout(cardT); cardT = setTimeout(function () { $('card').classList.remove('show'); }, 4200);
+  }
+  function flashW() { var f = $('flashW'); f.classList.remove('hit'); void f.offsetWidth; f.classList.add('hit'); }
+
+  // =====================================================================
+  //   УЗОРЫ
+  // =====================================================================
+  function wpick(mix) {
+    var sum = 0, k; for (k in mix) sum += mix[k];
+    var r = Math.random() * sum; for (k in mix) { r -= mix[k]; if (r <= 0) return k; }
+    return 'line';
+  }
+  function patLine(zb) {
+    var n = 7 + ((Math.random() * 3) | 0), sp = 3.4, ax = BX * 0.72, ay = BY * 0.6, p1 = rnd(0, 6.28), p2 = rnd(0, 6.28), f = rnd(0.35, 0.6);
+    for (var i = 0; i < n; i++) spawn('heart', Math.sin(i * f + p1) * ax, Math.sin(i * f * 0.8 + p2) * ay, zb - i * sp);
+    return n * sp;
+  }
+  function patWall(zb) {
+    var cells = [];
+    GX.forEach(function (x) { GY.forEach(function (y) { cells.push([x, y]); }); });
+    shuffle(cells);
+    var open = Math.max(2, Math.round(cells.length * (0.72 - 0.3 * diff)));
+    for (var i = 0; i < cells.length; i++) {
+      if (i < open) { if (Math.random() < 0.8) spawn('heart', cells[i][0], cells[i][1], zb); }
+      else spawn('crystal', cells[i][0] + rnd(-0.15, 0.15), cells[i][1] + rnd(-0.15, 0.15), zb + rnd(-0.6, 0.6));
+    }
+    return 6;
+  }
+  function patSlalom(zb) {
+    var steps = 3, sp = 22, side = Math.random() < 0.5 ? -1 : 1;
+    for (var s = 0; s < steps; s++) {
+      var z = zb - s * sp;
+      GX.forEach(function (x) {
+        var openCol = side > 0 ? x > 0 : x < 0;
+        if (openCol) GY.forEach(function (y, k) { if (k % 2 === 0) spawn('heart', x, y, z); });
+        else GY.forEach(function (y) { spawn('crystal', x + rnd(-0.1, 0.1), y, z + rnd(-0.5, 0.5)); });
+      });
+      side = -side;
+    }
+    return steps * sp;
+  }
+  function patStar(zb) {
+    var cx = pick(GX), cy = pick(GY);
+    spawn('star', cx, cy, zb);
+    for (var i = 0; i < 6; i++) { var a = i / 6 * 6.2832; spawn('heart', clamp(cx + Math.cos(a) * 1.7, -BX, BX), clamp(cy + Math.sin(a) * 1.7, -BY, BY), zb); }
+    return 8;
+  }
+  function patMagnet(zb) {
+    spawn('magnet', pick(GX), pick(GY), zb);
+    for (var i = 0; i < 10; i++) spawn('heart', (i % 2 ? 1 : -1) * BX * rnd(0.45, 0.95), rnd(-BY, BY) * 0.85, zb - 8 - i * 3);
+    return 40;
+  }
+  function patSliders(zb) {
+    var vertical = !portrait && Math.random() < 0.4, f = rnd(0.9, 1.4) * (1 + 0.5 * diff), n = diff > 0.35 ? 2 : (Math.random() < 0.5 ? 1 : 2), i;
+    if (!vertical) {
+      var ys = shuffle([-(BY - 0.2), (BY - 0.2)]);
+      for (i = 0; i < n; i++) spawn('crystal', 0, ys[i], zb + i * 0.01, { mov: { k: 'sx', cx: 0, a: BX - 0.2, f: f * (i ? -1 : 1), ph: rnd(0, 6.28) } });
+      for (i = 0; i < 5; i++) spawn('heart', Math.sin(i + 1) * BX * 0.5, 0, zb - 6 - i * 3.2);
+    } else {
+      var xs = shuffle([-(BX - 0.2), (BX - 0.2)]);
+      for (i = 0; i < n; i++) spawn('crystal', xs[i], 0, zb + i * 0.01, { mov: { k: 'sy', cy: 0, a: BY - 0.2, f: f * (i ? -1 : 1), ph: rnd(0, 6.28) } });
+      for (i = 0; i < 5; i++) spawn('heart', 0, Math.sin(i + 1) * BY * 0.5, zb - 6 - i * 3.2);
+    }
+    return 22;
+  }
+  function patTurn(zb) {
+    var cnt = 1 + (Math.random() < diff * 0.7 ? 1 : 0), c, k, i;
+    for (c = 0; c < cnt; c++) {
+      var z = zb - c * 22, hx = portrait ? 0 : pick([-2, 0, 2]), hy = rnd(-1.2, 1.2), n = diff > 0.4 ? 3 : 2, Ls = portrait ? 2.6 : 3.1, w = rnd(1.1, 1.6) * (Math.random() < 0.5 ? -1 : 1);
+      for (k = 0; k < n; k++) spawn('crystal', hx, hy, z, { size: 0.85, mov: { k: 'orb', cx: hx, cy: hy, L: Ls, a0: k * 6.2832 / n, w: w } });
+      for (i = 0; i < 3; i++) spawn('heart', hx, hy, z - 2 - i * 2.6);
+    }
+    return cnt * 22;
+  }
+  function patLaser(zb) {
+    var n = 2 + (Math.random() < diff ? 1 : 0), sweepP = 0.25 + 0.5 * diff;
+    for (var i = 0; i < n; i++) {
+      var orient = (portrait ? Math.random() < 0.8 : Math.random() < 0.55) ? 'h' : 'v', sweepL = Math.random() < sweepP, z = zb - i * 16;
+      var span = orient === 'h' ? BY : BX, pos = rnd(-span, span) * 0.7;
+      var mov = sweepL ? { k: orient === 'h' ? 'sy' : 'sx', cx: 0, cy: 0, a: span * 0.8, f: rnd(0.7, 1.2) * (Math.random() < 0.5 ? -1 : 1), ph: rnd(0, 6.28) } : null;
+      spawn('laser', orient === 'v' ? pos : 0, orient === 'h' ? pos : 0, z, { orient: orient, mov: mov });
+      if (!sweepL) {
+        var sx = orient === 'h' ? rnd(-BX, BX) * 0.7 : (pos > 0 ? -1 : 1) * BX * 0.6, sy = orient === 'h' ? (pos > 0 ? -1 : 1) * BY * 0.6 : rnd(-BY, BY) * 0.7;
+        spawn('heart', sx, sy, z - 4); spawn('heart', sx, sy, z - 7);
+      }
+    }
+    return n * 16;
+  }
+  var PATTERNS = { line: patLine, wall: patWall, slalom: patSlalom, star: patStar, magnet: patMagnet, sliders: patSliders, turn: patTurn, laser: patLaser };
+
+  function spawnPattern() {
+    var zb = firstPat ? -60 : -SPAWN, len, key;
+    if (firstPat) key = 'line';
+    else if (lives < CONFIG.maxLives && Math.random() < 0.18 && L().mix.star) key = 'star';
+    else key = (ONLY && PATTERNS[ONLY]) ? ONLY : wpick(L().mix);
+    len = PATTERNS[key](zb); firstPat = false;
+    nextIn = len + speed * 0.75 + 8;
+  }
+  function spawnBossWave() {
+    var key = (ONLY && PATTERNS[ONLY]) ? ONLY : wpick(L().bossMix), zb = -96, len = PATTERNS[key](zb);
+    wavePass.push(dist + 96 + len); waveSpawned++;
+    nextIn = len + speed * 0.9 + 10;
+    var g = conGroups[L().con], U = g.userData; U.flash = 1; shake = Math.max(shake, 0.22);
+    for (var k = 0; k < 3; k++) { var si3 = (Math.random() * U.stars.length) | 0; conStarWorld(g, si3, tmpV); burst(tmpV.x, tmpV.y, tmpV.z + 2, [palCur.edge.r, palCur.edge.g, palCur.edge.b], 18, 12, 0.4, 1.5); }
+    sfxBossWave();
+  }
+  function spawnComet() {
+    var side = Math.random() < 0.5 ? -1 : 1, x0 = side * (BX + 3), y0 = rnd(-BY, BY), zx = 24, Tt = 100 / (speed * dm + zx);
+    spawn('comet', x0, y0, -100, { zx: zx, vx: (px + rnd(-0.4, 0.4) - x0) / Tt, vy: (py - y0) / Tt });
+  }
+
+  // =====================================================================
+  //   УРОВНИ: ВХОД, БОСС, ПОБЕДА, ПОРАЖЕНИЕ
+  // =====================================================================
+  function showPanel(id) {
+    ['menu', 'map', 'over', 'win', 'finale'].forEach(function (p) { $(p).classList.toggle('hidden', p !== id); });
+  }
+  function startLevel(i) {
+    leaveCine(); clearLive(); lvl = i; veilGo('fade', 0, 0, '#000', 50, 50, 0);
+    if (LVL[i].rest) { showPanel(null); hudOff(); startCine('rest', i); return; }
+    state = 'play'; phase = 'run';
+    score = 0; hearts = 0; stars = 0; lives = CONFIG.maxLives; combo = 0; inv = 0; shield = false; magnetT = 0; dashT = 0; dashCD = 0; dm = 1;
+    dist = 0; lvlDist = 0; msIdx = 0; firstPat = true; nextIn = 0; cometT = 6; px = py = tx = ty = 0; speed = L().spd[0]; ms = 0; nextNoteT = 0; padIdx = 0; nextPadT = 0; diff = L().g / 5 * 0.8;
+    if (ONLY === 'comet') L().comet = [1.2, 2];
+    setPalette(L().pal); conGroups.forEach(function (g) { g.visible = false; }); player.visible = true; player.scale.setScalar(1);
+    showPanel(null); $('hud').classList.remove('hidden'); $('dash').classList.remove('hidden'); $('prog').classList.add('on'); $('prog').classList.remove('boss'); $('bossLbl').classList.remove('on');
+    $('lvlLbl').textContent = (i === NL - 1 ? 'Финал' : 'Уровень ' + (L().g + 1)) + ' · ' + T().name;
+    $('toast').classList.remove('show'); $('progFill').style.width = '0%';
+    renderLives(); renderScore(); renderChips(); showCard(i);
+  }
+  function hudOff() { $('hud').classList.add('hidden'); $('dash').classList.add('hidden'); $('prog').classList.remove('on'); $('bossLbl').classList.remove('on'); }
+  function enterBoss() {
+    phase = 'boss'; bossT = 0; waveSpawned = 0; wavePass = []; bossHP = 1; nextIn = 30;
+    bossWaves = FAST ? 2 : L().waves;
+    var g = conGroups[L().con], U = g.userData, order = shuffle(U.stars.map(function (s, k) { return k; }));
+    order.forEach(function (k, r) { U.stars[k].rank = r; U.stars[k].tgt = 1; U.stars[k].on = 0.3; U.stars[k].lit = true; });
+    U.edges.forEach(function (e) { e.prog = 0; }); U.warm = 0; U.alpha = 1; U.labelA = 0; U.flash = 0; U.thick = 2.4;
+    g.visible = true; g.scale.setScalar(bossScale()); g.position.set(0, 1, -230); g.rotation.set(0, 0, 0);
+    $('prog').classList.add('boss'); $('bossLbl').textContent = 'Страж · ' + T().con; $('bossLbl').classList.add('on'); $('progFill').style.width = '100%';
+    if (T().boss) toast(T().boss);
+    sfxBossIn();
+  }
+  function bossDefeat() {
+    phase = 'clear'; clearT = 0; shake = 1.0;
+    var g = conGroups[L().con], U = g.userData, k;
+    for (k = 0; k < U.stars.length; k++) { U.stars[k].tgt = 0; conStarWorld(g, k, tmpV); burst(tmpV.x, tmpV.y, tmpV.z, k % 2 ? C_GOLD : C_PINK, 30, 16, 0.3, 0.8); }
+    burst(g.position.x, g.position.y, g.position.z, C_CY, 90, 26, 0.3, 0.7);
+    $('bossLbl').classList.remove('on'); sfxBossDown(); flashW();
+  }
+  function winLevel() {
+    state = 'win'; hudOff();
+    if (L().rest) {                                          // привал: очков нет, просто отмечаем и возвращаем на карту
+      save.done[lvl] = true; persist();
+      $('bars').classList.remove('on'); $('skip').classList.remove('on'); $('cine').classList.remove('t1', 't2', 'te');
+      setTimeout(function () { if (state === 'win') openMap(Math.min(lvl + 1, NL - 1)); }, 450);
+      return;
+    }
+    veilGo('fade', 0.5, 0.8, '#000');
+    var final = Math.floor(score), prev = save.best[lvl] || 0;
+    save.done[lvl] = true; if (final > prev) save.best[lvl] = final; persist();
+    $('winN').textContent = 'Уровень ' + (L().g + 1) + ' · ' + T().name;
+    $('winT').textContent = 'Созвездие найдено';
+    $('winScore').textContent = final;
+    $('winStats').innerHTML = '♥ ' + hearts + '   ★ ' + stars + '   <span class="best">рекорд ' + save.best[lvl] + '</span>';
+    $('winLine').textContent = '«' + T().con + '» теперь на твоей карте неба ✦';
+    $('bNext').textContent = lvl === NL - 2 ? 'К последнему уровню' : 'Дальше';
+    $('bars').classList.remove('on'); $('skip').classList.remove('on'); $('cine').classList.remove('t1', 't2', 'te');
+    setTimeout(function () { if (state === 'win') showPanel('win'); }, 500);
+  }
+  function endGame() {
+    state = 'over'; hudOff(); sfxOver();
+    burst(px, py, 0, C_PINK, 70, 14, 0.2, 0.9); burst(px, py, 0, C_GOLD, 30, 9, 0.2, 0.9);
+    player.visible = false;
+    var final = Math.floor(score), prev = save.best[lvl] || 0, isBest = final > prev;
+    if (isBest) { save.best[lvl] = final; persist(); }
+    $('overTitle').textContent = isBest && final > 0 ? 'Новый рекорд!' : 'Полёт окончен';
+    $('overScore').textContent = final;
+    $('overStats').innerHTML = T().name + '<br>♥ ' + hearts + '   ★ ' + stars + '   <span class="best">рекорд ' + (save.best[lvl] || 0) + '</span>';
+    $('overLine').textContent = pick(CONFIG.overLines);
+    setTimeout(function () { if (state === 'over') showPanel('over'); }, 900);
+  }
+  function hurt(o, keep) {
+    if (!keep) release(o);
+    if (GOD) { burst(px, py, 0, C_VIO, 20, 8, 0.5, 1.4); return; }
+    if (shield) {
+      shield = false; renderChips(); inv = 1.0; shake = 0.4; sfxShield();
+      burst(px, py, 0, C_GOLD, 40, 11, 0.5, 1.4); return;
+    }
+    sfxHurt(); try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {}
+    lives--; combo = 0; inv = 1.7; shake = 0.7;
+    burst(px, py, 0, C_VIO, 36, 10, 0.5, 1.4);
+    var f = $('flash'); f.classList.remove('hit'); void f.offsetWidth; f.classList.add('hit');
+    renderLives();
+    if (lives <= 0) endGame(); else if (Math.random() < 0.4) toast(pick(CONFIG.hitLines));
+  }
+  function collect(o) {
+    var t = o.userData.type, p = o.position;
+    if (t === 'heart') {
+      hearts++; score += 10; sfxHeart(combo); combo++;
+      burst(p.x, p.y, p.z, C_PINK, 12, 6, 1, 2.2);
+      var hl = T().hearts;
+      while (msIdx < hl.length && hearts >= hl[msIdx].n) { toast(hl[msIdx].t); msIdx++; }
+    } else if (t === 'star') {
+      stars++; score += 50;
+      if (lives < CONFIG.maxLives) { lives++; renderLives(); toast(CONFIG.healLine); }
+      else { shield = true; renderChips(); toast(CONFIG.shieldLine); }
+      sfxStar();
+      burst(p.x, p.y, p.z, C_GOLD, 34, 9, 1, 1.5);
+    } else if (t === 'magnet') {
+      magnetT = 7; score += 20; renderChips(); toast(CONFIG.magnetLine); sfxMagnet();
+      burst(p.x, p.y, p.z, C_CY, 30, 9, 1, 1.5);
+    }
+    release(o); renderScore();
+  }
+  function dash() {
+    if (state !== 'play' || phase === 'clear' || dashCD > 0) return;
+    dashT = DASH_T; dashCD = DASH_CD; inv = Math.max(inv, DASH_T + 0.15);
+    sfxDash(); burst(px, py, 0.5, C_GOLD, 26, 9, 0.2, 2);
+  }
+
+  // =====================================================================
+  //   КАТ-СЦЕНЫ
+  //   Каждая кат-сцена — отдельный «мини-фильм» в CINES: setup (подготовка), update (что происходит в момент времени c.t)
+  //   и cam (где стоит камера). Почти всё считается как функция времени, поэтому «Пропустить» просто перематывает время.
+  // =====================================================================
+  var cineNeb = 1.5;                                   // яркость туманностей на заднем плане (сцена может менять)
+  var CINES = {}, cinX = { fov: 58, roll: 0 }, X = {}, cineObjs = [], tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3(), cineSpeed = null;
+  var STAGE = new THREE.Vector3(0, 2, -36), A60 = Math.PI / 3, LAKE_Y = -8;
+  function ph(t, a, b) { return clamp((t - a) / (b - a), 0, 1); }
+  function once(c, k) { if (c.fired[k]) return false; c.fired[k] = true; return true; }
+  function hr(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function fitDist(w, h, fw, fh, fov) { var tv = Math.tan((fov || 58) * Math.PI / 360), th = tv * camera.aspect; return Math.max(w / (2 * th * fw), h / (2 * tv * fh)); }
+  function hS() { return portrait ? 4.4 : 3.2; }                                  // размер героя рядом с созвездием
+  function rotY(v, a, out) { var c = Math.cos(a), s = Math.sin(a), x = v.x * c + v.z * s, z = -v.x * s + v.z * c; return out.set(x, v.y, z); }
+  function screenPct(v, out) { tmpV2.copy(v).project(camera); out.x = (tmpV2.x * 0.5 + 0.5) * 100; out.y = (-tmpV2.y * 0.5 + 0.5) * 100; return out; }
+  function lerp3(out, a, b, t) { return out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t); }
+
+  // ---------- строительные блоки ----------
+  function mkPts(n, size, tex, abs) {                 // облако светящихся точек (позиции и цвета пишем сами каждый кадр)
+    var pos = new Float32Array(n * 3), col = new Float32Array(n * 3), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var p = new THREE.Points(g, new THREE.PointsMaterial({ size: size, map: tex || texWhite, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, sizeAttenuation: !abs }));
+    p.frustumCulled = false; p.visible = false; scene.add(p); cineObjs.push(p);
+    return { pts: p, pos: pos, col: col, n: n, g: g };
+  }
+  function ptsDone(o) { o.g.attributes.position.needsUpdate = true; o.g.attributes.color.needsUpdate = true; }
+  function setPt(o, i, x, y, z, r, g, b) { var j = i * 3; o.pos[j] = x; o.pos[j + 1] = y; o.pos[j + 2] = z; o.col[j] = r; o.col[j + 1] = g; o.col[j + 2] = b; }
+  function mkSprite(tex, color, sc, op) {
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    s.scale.set(sc, sc, 1); s.visible = false; scene.add(s); cineObjs.push(s); return s;
+  }
+  function reg(o) { o.visible = false; scene.add(o); cineObjs.push(o); return o; }
+  function cineHideAll() { cineObjs.forEach(function (o) { o.visible = false; }); }
+  function ensureFx() {                               // кольца-волны (8 штук), которые можно запускать откуда угодно
+    if (X.fx) return; X.fx = { rings: [] };
+    var geo = new THREE.RingGeometry(0.94, 1, 72), k;
+    for (k = 0; k < 8; k++) {
+      var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.visible = false; scene.add(m); cineObjs.push(m); X.fx.rings.push(m);
+    }
+  }
+  function ringsOff() { X.fx.rings.forEach(function (m) { m.visible = false; }); }
+  function ringAt(i, tt, dur, R, col, x, y, z, flat) {       // flat — лежит горизонтально (рябь на воде), иначе смотрит в камеру
+    var m = X.fx.rings[i], p = tt / dur;
+    if (p <= 0 || p >= 1) { m.visible = false; return; }
+    m.visible = true; m.position.set(x, y, z);
+    if (flat) m.rotation.set(-Math.PI / 2, 0, 0); else m.quaternion.copy(camera.quaternion);
+    m.scale.setScalar(Math.max(0.01, R * easeOut(p))); m.material.opacity = Math.pow(1 - p, 1.6) * 0.9; m.material.color.setHex(col);
+  }
+  function heroSet(h, x, y, z, s, yaw, rx, rz) { var g = h.group; g.visible = true; g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.set(rx || 0, yaw || 0, rz || 0); }
+  function conSetup(g, pos, rotY0) {                  // созвездие «выключено»: звёзды гаснут, линий нет
+    var U = g.userData;
+    g.visible = true; g.scale.setScalar(1); g.position.copy(pos); g.rotation.set(0, rotY0 || 0, 0); g.renderOrder = 0;
+    U.warm = 0; U.alpha = 1; U.labelA = 0; U.flash = 0; U.thick = 2.4; U.pose = null;
+    U.stars.forEach(function (s) { s.tgt = 0; s.on = 0; s.lit = false; s.pop = 0; s.pos.copy(s.base); });
+    U.edges.forEach(function (e) { e.prog = 0; });
+  }
+  function conUpd(g, t, dt) { updCon(g, t, dt, camera.position.distanceTo(g.position)); }
+  // линии прорисовываются по очереди; когда линия дорисована до середины, загораются её звёзды
+  function drawEdges(g, c, T0, start, step, dur, loud, k0, vol, rev) {
+    var U = g.userData, n = U.edges.length, i, e;
+    for (i = 0; i < n; i++) { e = U.edges[rev ? n - 1 - i : i]; e.prog = clamp((T0 - (start + i * step)) / dur, 0, 1); litEdgeStars(g, c, e, loud, k0 + i, vol); }
+  }
+  function litEdgeStars(g, c, e, loud, k, vol) {
+    var U = g.userData, q2, si4, s2;
+    if (e.prog <= 0.5) return;
+    for (q2 = 0; q2 < 2; q2++) {
+      si4 = q2 ? e.ib : e.ia; s2 = U.stars[si4];
+      if (!s2.lit) {
+        s2.lit = true; s2.tgt = 1; s2.pop = 1;
+        if (loud) { chime(k, vol); conStarWorld(g, si4, tmpV); burst(tmpV.x, tmpV.y, tmpV.z, C_GOLD, 12, 7, 0, 1.3); }
+      }
+    }
+  }
+  function penLocal(U, t, t0, step, out) {            // где «перо», рисующее линии, в момент t
+    var n = U.edges.length, i = clamp(Math.floor((t - t0) / step), 0, n - 1), e = U.edges[i], p = clamp((t - t0 - i * step) / step, 0, 1), a = U.stars[e.ia].pos, b = U.stars[e.ib].pos;
+    return out.set(a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p, a.z + (b.z - a.z) * p);
+  }
+  // «позы»: созвездия оживают
+  function poseSwan(U, t) {                           // лебедь машет крыльями
+    var i, s, f = Math.sin(t * 2.3), ax;
+    for (i = 0; i < U.stars.length; i++) {
+      s = U.stars[i]; s.pos.copy(s.base);
+      if (i >= 3) { ax = Math.abs(s.base.x); s.pos.y += ax * 0.16 * f - ax * 0.05; s.pos.z -= ax * 0.12 * f; }
+    }
+    U.stars[0].pos.y += Math.sin(t * 1.4) * 0.5; U.stars[0].pos.x += Math.sin(t * 0.9) * 0.4;
+  }
+  function poseGiraffe(U, t) {                        // жираф кланяется: голова и шея поворачиваются вокруг плеча
+    var i, s, a = U.bowA || 0, p = U.stars[5].base, ca = Math.cos(a), sa = Math.sin(a), dx, dy;
+    for (i = 0; i < U.stars.length; i++) {
+      s = U.stars[i]; s.pos.copy(s.base);
+      if (i <= 4) { dx = s.base.x - p.x; dy = s.base.y - p.y; s.pos.x = p.x + dx * ca - dy * sa; s.pos.y = p.y + dx * sa + dy * ca; }
+    }
+  }
+  function poseOrion(U, t) {                          // Орион поднимает руку
+    var i, s, a = U.armA || 0, p = U.stars[2].base, h = U.stars[10], dx, dy;
+    for (i = 0; i < U.stars.length; i++) U.stars[i].pos.copy(U.stars[i].base);
+    dx = h.base.x - p.x; dy = h.base.y - p.y; h.pos.x = p.x + dx * Math.cos(a) - dy * Math.sin(a); h.pos.y = p.y + dx * Math.sin(a) + dy * Math.cos(a);
+  }
+  function poseDragon(U, t) {                         // дракон извивается
+    var i, s;
+    for (i = 0; i < U.stars.length; i++) { s = U.stars[i]; s.pos.copy(s.base); s.pos.y += Math.sin(t * 2.1 - i * 0.62) * 1.0; s.pos.z += Math.cos(t * 1.6 - i * 0.55) * 1.4; }
+  }
+
+  // ---------- переходы (занавес): затемнение, «диафрагма», шторка ----------
+  var veil = { el: $('veil'), type: 'fade', p: 0, target: 0, rate: 1, color: '#000', cx: 50, cy: 50, last: '' };
+  function veilGo(type, target, dur, color, cx, cy, from) {
+    veil.type = type; veil.target = target; veil.rate = dur > 0 ? 1 / dur : 1000; veil.color = color || '#000'; veil.cx = cx == null ? 50 : cx; veil.cy = cy == null ? 50 : cy;
+    if (from != null) veil.p = from;
+  }
+  function veilStep(dt) {
+    var d = veil.target - veil.p, st = veil.rate * dt, s, p, r, a;
+    if (Math.abs(d) <= st) veil.p = veil.target; else veil.p += d > 0 ? st : -st;
+    p = smooth(veil.p);
+    if (veil.p <= 0.001) s = 'visibility:hidden';
+    else if (veil.p >= 0.999 || veil.type === 'fade') s = 'opacity:' + veil.p.toFixed(3) + ';background:' + veil.color;
+    else if (veil.type === 'iris') { r = (1 - p) * 78; s = 'opacity:1;background:radial-gradient(circle at ' + veil.cx.toFixed(1) + '% ' + veil.cy.toFixed(1) + '%, transparent ' + r.toFixed(1) + '%, ' + veil.color + ' ' + (r + 1.4).toFixed(1) + '%)'; }
+    else { a = p * 128 - 28; s = 'opacity:1;background:linear-gradient(100deg,' + veil.color + ' ' + a.toFixed(1) + '%,transparent ' + (a + 26).toFixed(1) + '%)'; }
+    if (s !== veil.last) { veil.el.style.cssText = s; veil.last = s; }
+  }
+
+  // ---------- титры ----------
+  function titleColor(u) {                            // белый → золотой → розовый вдоль заголовка
+    var a = u < 0.5 ? [255, 255, 255] : [255, 217, 160], b = u < 0.5 ? [255, 217, 160] : [255, 143, 184], k = u < 0.5 ? u * 2 : (u - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * k) + ',' + Math.round(a[1] + (b[1] - a[1]) * k) + ',' + Math.round(a[2] + (b[2] - a[2]) * k) + ')';
+  }
+  function setTitle(text, style, eyebrow) {           // заголовок по буквам; style: track, rise, blur, pop, glow, flick
+    var h = '', i, ch, inW = false;
+    for (i = 0; i < text.length; i++) {
+      ch = text.charAt(i);
+      if (ch === ' ') { if (inW) { h += '</span>'; inW = false; } h += ' '; continue; }
+      if (!inW) { h += '<span class="w">'; inW = true; }
+      h += '<i style="--d:' + (i * 0.055).toFixed(3) + ';--c:' + titleColor(i / Math.max(1, text.length - 1)) + '">' + ch + '</i>';
+    }
+    if (inW) h += '</span>';
+    $('cnT').innerHTML = h; $('cine').className = 'ts-' + style; $('cnE').textContent = eyebrow || '';
+  }
+  function setCap(c, s) { $('cnC').textContent = c || ''; $('cnS').textContent = s || ''; }
+  function cf(flag, on) { $('cine').classList.toggle(flag, !!on); }
+  function levelEnd(c, dur, noVeil) {
+    if (!noVeil && c.t >= dur - 1.1 && once(c, 'vo')) veilGo('fade', 0.6, 1.0, '#000');
+    if (c.t >= dur && state === 'cine') winLevel();
+  }
+
+  // ---------- запуск и завершение ----------
+  function cineWorld(on) {
+    cineOn = on; streaks.visible = !on; rings.forEach(function (r) { r.visible = !on; });
+    scene.fog.near = on ? 220 : 40; scene.fog.far = on ? 900 : 150; $('vig').classList.toggle('on', on);
+  }
+  function leaveCine() {
+    if (!cine && !cineOn) return;
+    cine = null; cineWorld(false); cineHideAll();
+    conGroups.forEach(function (g) { g.visible = false; g.scale.setScalar(1); g.renderOrder = 0; g.userData.pose = null; });
+    heroB.group.visible = false; pLight.intensity = 0.9; player.renderOrder = 0; if (X.heroPm) X.heroPm.group.visible = false;
+    bigHeart.visible = false; bhDust.visible = false; bhLight.intensity = 0; cineDust.visible = false; cineSpeed = null; windOff();
+    $('bars').classList.remove('on'); $('cine').className = ''; $('skip').classList.remove('on'); clearTimeout(finTypeTimer);
+  }
+  function startCine(id, node) {
+    var S = CINES[id];
+    state = 'cine'; phase = 'cine'; cine = { id: id, S: S, t: 0, i: node, fired: {}, quiet: 0, mood: 1 };
+    clearLive(true); hudOff(); $('card').classList.remove('show'); $('toast').classList.remove('show');
+    cineWorld(true); cineHideAll(); pLight.intensity = 0.25; player.visible = false; heroB.group.visible = false; dashT = 0; padIdx = 0; nextPadT = 0; cineSpeed = null; cineAz = 0; cineNeb = 1.5; shield = false; magnetT = 0;
+    conGroups.forEach(function (g) { g.visible = false; }); bigHeart.visible = false; bhDust.visible = false; bhLight.intensity = 0; cineDust.visible = false;
+    $('bars').classList.add('on'); $('cine').className = ''; $('skip').classList.remove('on'); showPanel(null);
+    S.setup(cine);
+  }
+  function updateCine(dt, t) {
+    var c = cine, S = c.S;
+    c.t += dbgFreeze ? 0 : dt; if (c.quiet > 0) c.quiet -= dt;
+    if (AC && state === 'cine') cineMusic(THEMES[S.theme], c.mood);
+    if (c.t > 1.8 && !c.fired.skipOn && state === 'cine') { c.fired.skipOn = true; $('skip').classList.add('on'); }
+    S.update(c, dt, t, c.quiet <= 0);
+  }
+  function skipCine() {
+    if (!cine || state !== 'cine') return;
+    cine.quiet = 0.35; cine.t = Math.max(cine.t, cine.S.skipTo); $('skip').classList.remove('on');
+  }
+  $('skip').onclick = skipCine;
+  var dbgFreeze = false;                                // для проверки: window.__ks.freeze(true) останавливает время кат-сцены, __ks.setT(сек) перематывает
+  window.__ks = { freeze: function (f) { dbgFreeze = !!f; }, setT: function (v) { if (cine) cine.t = v; }, t: function () { return cine ? cine.t : -1; } };
+
+  // =====================================================================
+  //   1. БОЛЬШАЯ МЕДВЕДИЦА: «перо» рисует созвездие, ковш наклоняется и льёт звёздный свет на сердечко
+  // =====================================================================
+  CINES.ursa = {
+    dur: 14.6, skipTo: 12.8, theme: 0,
+    setup: function (c) {
+      ensureFx();
+      if (!X.ursa) X.ursa = { stream: mkPts(380, 0.75), pen: mkPts(50, 1.0), flare: mkSprite(texFlare, 0xffe6b0, 6, 1) };
+      var o = X.ursa, g = conGroups[0], N = CONFIG.levels[c.i];
+      conSetup(g, STAGE, 0); setPalette(LVL[c.i].pal);
+      o.stream.pts.visible = true; o.pen.pts.visible = true; o.flare.visible = true;
+      cineDust.visible = true; cineDust.position.copy(STAGE); cineDust.material.opacity = 0;
+      setTitle(CON_NAMES[0], 'track', 'Созвездие'); setCap(N.outro, N.fact);
+      veilGo('iris', 0, 2.4, '#000', 50, 52, 1); c.mood = 1;
+    },
+    update: function (c, dt, t, loud) {
+      var T0 = c.t, g = conGroups[0], U = g.userData, o = X.ursa, i, ne = U.edges.length, D0 = 0.9, ST = 0.55, fin = D0 + ne * ST;
+      g.rotation.y = Math.sin(T0 * 0.2) * 0.1;
+      g.rotation.z = -0.62 * smooth(ph(T0, 6.6, 8.6)) * (1 - smooth(ph(T0, 11.8, 13.6))) + Math.sin(T0 * 0.3) * 0.02;
+      g.updateMatrixWorld(true);
+      U.warm = smooth(ph(T0, 3.8, 6.0));
+      drawEdges(g, c, T0, D0, ST, ST, loud, 0, 0.08);
+      // «перо» с хвостом искр
+      var pw = penLocal(U, T0, D0, ST, tmpV).applyMatrix4(g.matrixWorld);
+      o.flare.position.copy(pw); o.flare.material.opacity = ph(T0, D0 - 0.2, D0 + 0.2) * (1 - ph(T0, fin, fin + 0.7)); o.flare.scale.setScalar(5 + 1.6 * Math.sin(T0 * 14));
+      if (loud && T0 > D0 && T0 < fin) burst(pw.x, pw.y, pw.z, C_GOLD, 1, 2.5, 0, 1.6);
+      for (i = 0; i < 50; i++) {
+        var tj = T0 - i * 0.022, b = (tj < D0 || T0 > fin + 0.4) ? 0 : Math.pow(1 - i / 50, 1.7) * (1 - ph(T0, fin, fin + 0.5));
+        penLocal(U, Math.max(tj, D0), D0, ST, tmpW).applyMatrix4(g.matrixWorld);
+        setPt(o.pen, i, tmpW.x, tmpW.y, tmpW.z, b, 0.85 * b, 0.55 * b);
+      }
+      ptsDone(o.pen);
+      // сердечко поднимается навстречу звёздной струе
+      var rise = smooth(ph(T0, 5.6, 8.0)), hx = lerp(-6, 7.4, rise) + Math.sin(T0 * 1.2) * 0.5 * (1 - rise), hy = STAGE.y + lerp(-13.5, -11, rise) + Math.sin(T0 * 1.6) * 0.35, hz = STAGE.z + 3 + Math.sin(rise * Math.PI) * 4;
+      var boost = smooth(ph(T0, 8.2, 8.9)) * (1 - smooth(ph(T0, 11.2, 13.4)));
+      heroSet(heroP, hx, hy, hz, hS(), Math.sin(T0 * 0.8) * 0.3, 0, Math.sin(T0 * 1.1) * 0.1); updHero(heroP, t, boost);
+      // звёздная струя из ковша
+      var A = smooth(ph(T0, 7.6, 8.4)) * (1 - smooth(ph(T0, 11.2, 12.6)));
+      o.stream.pts.visible = A > 0.002;
+      if (A > 0.002) {
+        conStarWorld(g, 0, tmpV);
+        var ox = tmpV.x, oy = tmpV.y, oz = tmpV.z, tx_ = hx, ty_ = hy + 1.4, tz_ = hz;
+        for (i = 0; i < 380; i++) {
+          var u = ((T0 - 7.6) * 0.62 + i / 380) % 1, ux = Math.pow(u, 0.75), uy = Math.pow(u, 1.7), k = 0.4 + u, br = (0.35 + 0.65 * hr(i + 3)) * A * (0.3 + 0.7 * Math.sin(u * Math.PI)), wh = u * u * 0.5;
+          setPt(o.stream, i, lerp(ox, tx_, ux) + (hr(i) - 0.5) * 1.5 * k, lerp(oy, ty_, uy) + (hr(i + 50) - 0.5) * 0.9 * k, lerp(oz, tz_, ux) + (hr(i + 99) - 0.5) * 1.5 * k, br, br * (0.82 + wh), br * (0.5 + wh));
+        }
+        ptsDone(o.stream);
+      }
+      ringAt(0, T0 - 8.5, 1.7, 8, 0xffd9a0, hx, hy, hz); ringAt(1, T0 - 9.0, 1.7, 12, 0xff9ac8, hx, hy, hz); ringAt(2, T0 - 9.5, 1.7, 17, 0xffffff, hx, hy, hz);
+      cineDust.rotation.y += dt * 0.12; cineDust.material.opacity = smooth(T0 / 2);
+      if (T0 >= 0.9 && once(c, 'a') && loud) chime(0, 0.12);
+      if (T0 >= 6.4 && once(c, 'tilt') && loud) sfxWhoosh(1);
+      if (T0 >= 7.2 && once(c, 'rise') && loud) sfxRiser(1.3);
+      if (T0 >= 8.5 && once(c, 'catch')) { U.flash = 1; if (loud) { sfxStar(); burst(hx, hy, hz, C_GOLD, 40, 10, 0, 1.2); } }
+      if (T0 >= 9.4 && once(c, 'title')) { cf('te', true); cf('t1', true); if (loud) sfxSwell(57, 3); }
+      if (T0 >= 11.3 && once(c, 'cap')) cf('t2', true);
+      conUpd(g, t, dt); levelEnd(c, CINES.ursa.dur);
+    },
+    cam: function (c, P, Lk, xo) {
+      var T0 = c.t, g = conGroups[0], U = g.userData, D1 = fitDist(28, 24, 0.86, 0.66, 56);
+      penLocal(U, Math.max(T0 - 0.35, 0.9), 0.9, 0.55, tmpV).applyMatrix4(g.matrixWorld);
+      var follow = 1 - smooth(ph(T0, 4.2, 6.6));
+      Lk.set(lerp(STAGE.x + 3, tmpV.x, follow), lerp(STAGE.y - 3.5, tmpV.y, follow), lerp(STAGE.z, tmpV.z, follow));
+      var d = lerp(15, D1, smooth(ph(T0, 2.2, 7.4))), az = lerp(-0.55, 0.12, smooth(ph(T0, 0, 6))) + 0.18 * Math.sin(T0 * 0.35), el = lerp(0.04, 0.2, smooth(ph(T0, 1, 8)));
+      P.set(Lk.x + Math.sin(az) * Math.cos(el) * d + Math.sin(T0 * 0.9) * 0.22, Lk.y + Math.sin(el) * d + Math.cos(T0 * 0.7) * 0.18, Lk.z + Math.cos(az) * Math.cos(el) * d);
+      xo.fov = 56 - 3 * smooth(ph(T0, 6, 11)); xo.roll = Math.sin(T0 * 0.3) * 0.012;
+    }
+  };
+
+  // =====================================================================
+  //   ОБЩИЕ ДЕКОРАЦИИ: озеро с отражением (лебедь и тихий час)
+  // =====================================================================
+  function ensureLake() {
+    if (X.lake) return; var o = X.lake = {}, i;
+    o.water = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ color: 0x06182c, transparent: true, opacity: 0.66, depthWrite: false, fog: false }));
+    o.water.rotation.x = -Math.PI / 2; o.water.position.set(0, LAKE_Y, -300); o.water.renderOrder = 2; reg(o.water);
+    o.glints = mkPts(170, 0.7); o.flies = mkPts(64, 0.5);
+    o.mist = []; for (i = 0; i < 3; i++) { var m = mkSprite(texWhite, 0x6fd6d0, 100, 0.15); m.scale.set(150, 24, 1); o.mist.push(m); }
+    o.heroM = makeHero({ core: 0xe0709a, emis: 0xff5f9e, aura: 0xff7ab8, ring: 0xffe2a8, tex: texPink });
+    o.heroM.core.material = new THREE.MeshBasicMaterial({ color: 0xff86b4, transparent: true, opacity: 0.38, depthWrite: false, fog: false });   // отражение: просто мягкий розовый силуэт
+    o.heroM.group.renderOrder = 1; reg(o.heroM.group); X.heroPm = o.heroM;
+  }
+  // блики и светлячки на озере; sx — «где луна» (для лунной дорожки), warm — светлячки становятся золотыми
+  function lakeUpdate(T0, t, moonX, warm, flyBase, flySpread) {
+    var o = X.lake, i, b, k;
+    for (i = 0; i < 170; i++) {
+      var bx = (hr(i) - 0.5) * 140, bz = -10 - hr(i + 17) * 120, path = Math.abs(bx - moonX * ((-bz - 10) / 220) * 1) < 5 ? 1 : 0;
+      if (moonX !== 0 && i % 3 === 0) { bx = moonX * ((-bz - 10) / 220) + (hr(i + 4) - 0.5) * (6 + (-bz) * 0.08); path = 1; }
+      b = Math.pow(Math.max(0, Math.sin(T0 * (1.2 + hr(i + 3) * 2.5) + i * 7)), 6) * (0.25 + 0.75 * hr(i + 9)) * (path ? 1.6 : 1);
+      setPt(o.glints, i, bx, LAKE_Y + 0.12, bz, 0.7 * b, b, b);
+    }
+    ptsDone(o.glints);
+    for (i = 0; i < 64; i++) {
+      var fx = flyBase + (hr(i + 31) - 0.5) * flySpread + Math.sin(T0 * 0.4 + i) * 3, fy = LAKE_Y + 1.5 + hr(i + 41) * 11 + Math.sin(T0 * 0.7 + i * 1.3) * 1.4 + warm * (T0 - 19) * 0.6 * hr(i + 1), fz = -12 - hr(i + 51) * 60 + Math.cos(T0 * 0.5 + i) * 3;
+      k = (0.45 + 0.55 * Math.pow(Math.max(0, Math.sin(T0 * (0.8 + hr(i) * 1.5) + i * 3)), 2)) * (warm > 0 ? 1 : 0.8);
+      setPt(o.flies, i, fx, fy, fz, k * (0.9 + 0.1 * warm), k * (0.95 - 0.1 * warm), k * (0.45 + 0.3 * (1 - warm)));
+    }
+    ptsDone(o.flies);
+    for (i = 0; i < 3; i++) { o.mist[i].position.set(-60 + i * 55 + T0 * (1.2 + i * 0.4), LAKE_Y + 2 + i * 0.6, -70 - i * 25); }
+  }
+
+  // =====================================================================
+  //   2. ЛЕБЕДЬ: скользит над зеркальным озером, машет крыльями, по воде идёт рябь
+  // =====================================================================
+  function swanX(T0) { return -15 + 30 * smooth(ph(T0, 0.5, 13)); }
+  CINES.swan = {
+    dur: 15.2, skipTo: 13.3, theme: 1,
+    setup: function (c) {
+      ensureFx(); ensureLake();
+      if (!X.swanM) { X.swanM = makeCon(CONS[1], 1); X.swanM.renderOrder = 1; reg(X.swanM); }
+      var o = X.lake, g = conGroups[1], N = CONFIG.levels[c.i];
+      conSetup(g, new THREE.Vector3(-15, 3, -40), 0); g.userData.pose = poseSwan; g.renderOrder = 3; player.renderOrder = 3; g.userData.thick = 2.6;
+      X.swanM.visible = true; X.swanM.scale.set(1, -1, 1); X.swanM.userData.thick = 2.6;
+      o.water.visible = true; o.water.material.color.setHex(0x063040); o.water.material.opacity = 0.62; o.glints.pts.visible = true; o.flies.pts.visible = true; o.mist.forEach(function (m) { m.visible = true; }); o.heroM.group.visible = true;
+      setPalette(LVL[c.i].pal);
+      setTitle(CON_NAMES[1], 'blur', 'Созвездие'); setCap(N.outro, N.fact);
+      veilGo('wipe', 0, 1.9, '#021018', 50, 50, 1); c.mood = 1;
+    },
+    update: function (c, dt, t, loud) {
+      var T0 = c.t, o = X.lake, g = conGroups[1], U = g.userData, M = X.swanM, MU = M.userData, i, sx = swanX(T0), k, tk;
+      g.position.set(sx, 3 + Math.sin(T0 * 0.8) * 0.4, -40); g.rotation.y = -sx / 15 * 0.35; g.rotation.z = Math.sin(T0 * 0.6) * 0.03;
+      U.warm = smooth(ph(T0, 2.5, 5));
+      drawEdges(g, c, T0, 1.0, 0.45, 0.55, loud, 2, 0.08);
+      var hx = sx + (portrait ? 4.6 : 7.5) + Math.sin(T0 * 0.9) * 1.2, hy = LAKE_Y + 4.2 + Math.sin(T0 * 1.3) * 0.35, hz = -35, boost = smooth(ph(T0, 6, 8)) * 0.6, hsc = hS() * (portrait ? 0.82 : 1);
+      heroSet(heroP, hx, hy, hz, hsc, -0.5, 0, Math.sin(T0 * 1.1) * 0.08); updHero(heroP, t, boost);
+      heroSet(o.heroM, hx, 2 * LAKE_Y - hy, hz, hsc, -0.5, 0, -Math.sin(T0 * 1.1) * 0.08); o.heroM.group.scale.y *= -1; updHero(o.heroM, t, boost);
+      // рябь по воде: под лебедем и под сердечком
+      ringsOff();
+      for (k = 0; k < 12; k++) {
+        tk = 1.0 + k * 1.05;
+        ringAt(k % 8, T0 - tk, 3.2, 9, k % 2 ? 0xa8f4ff : 0xd8ffff, k % 2 ? swanX(tk) + (portrait ? 4.6 : 7.5) : swanX(tk), LAKE_Y + 0.08, k % 2 ? -35 : -40 + (hr(k) - 0.5) * 5, true);
+        if (T0 >= tk + 0.15 && once(c, 'r' + k) && loud) V(mtof(pentNote(k % 10, 79)), AC ? AC.currentTime : 0, 1.6, 0.045, { rev: 0.7, del: 0.35 });
+      }
+      lakeUpdate(T0, t, 0, 0, 0, 90);
+      // отражение созвездия
+      for (i = 0; i < U.stars.length; i++) { var a = U.stars[i], b = MU.stars[i]; b.on = a.on; b.pop = a.pop; b.tgt = a.tgt; b.lit = a.lit; }
+      for (i = 0; i < U.edges.length; i++) MU.edges[i].prog = U.edges[i].prog;
+      MU.warm = U.warm; MU.alpha = U.alpha * 0.4; MU.flash = U.flash; MU.pose = poseSwan; MU.labelA = 0;
+      M.position.set(g.position.x, 2 * LAKE_Y - g.position.y, g.position.z); M.rotation.set(0, g.rotation.y, -g.rotation.z);
+      if (T0 >= 5.0 && once(c, 'title')) { cf('te', true); cf('t1', true); if (loud) sfxSwell(52, 3); }
+      if (T0 >= 9.2 && once(c, 'cap')) cf('t2', true);
+      if (T0 >= 8.4 && once(c, 'up') && loud) sfxWhoosh(1, 0.12);
+      conUpd(g, t, dt); conUpd(M, t, dt); levelEnd(c, CINES.swan.dur);
+    },
+    cam: function (c, P, Lk, xo) {
+      var T0 = c.t, sx = swanX(T0), D = fitDist(32, 24, 0.9, 0.7, 58), rise = smooth(ph(T0, 8.5, 14));
+      P.set(sx * 0.85 - 4 + Math.sin(T0 * 0.5) * 1.2, LAKE_Y + 3.2 + 9 * rise, -40 + D);
+      Lk.set(sx * 0.85, 1.5 - 3.5 * rise, -40);
+      xo.fov = 58; xo.roll = Math.sin(T0 * 0.4) * 0.018 * (1 - rise);
+    }
+  };
+
+  // =====================================================================
+  //   3. ЛЕВ: кристаллы, барабанная дробь линий, рык-ударная волна и «эффект Хичкока» (зум + отъезд)
+  // =====================================================================
+  function ensureLion() {
+    if (X.lion) return; var o = X.lion = {}, i;
+    var sm = new THREE.MeshPhongMaterial({ color: 0x4a2a9a, emissive: 0x2a1470, emissiveIntensity: 0.8, specular: 0xb9a3ff, shininess: 80, flatShading: true });
+    o.shards = [];
+    for (i = 0; i < 54; i++) {
+      var m = new THREE.Mesh(icoGeo, sm), sc = 0.7 + hr(i + 41) * 1.9;
+      m.userData = { dir: new THREE.Vector3(hr(i) - 0.5, (hr(i + 11) - 0.5) * 0.7, hr(i + 23) - 0.5).normalize(), R: 20 + hr(i + 31) * 55, sp: hr(i + 51) - 0.5 };
+      m.scale.set(sc, sc * (1.2 + hr(i + 61) * 0.6), sc); reg(m); o.shards.push(m);
+    }
+    o.sun = mkSprite(texFlare, 0xffe3a8, 6, 0); o.halo = mkSprite(texGold, 0xffffff, 60, 0);
+    o.crown = new THREE.Group(); o.crown.visible = false; scene.add(o.crown); cineObjs.push(o.crown);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 6, 64), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    ring.rotation.x = 1.35; o.crown.add(ring); o.crownS = [];
+    for (i = 0; i < 7; i++) { var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFlare, color: 0xffe9b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sp.scale.set(0.5, 0.5, 1); o.crown.add(sp); o.crownS.push(sp); }
+  }
+  CINES.lion = {
+    dur: 14.2, skipTo: 12.4, theme: 2,
+    setup: function (c) {
+      ensureFx(); ensureLion();
+      var o = X.lion, g = conGroups[2], N = CONFIG.levels[c.i];
+      conSetup(g, STAGE, 0); o.shards.forEach(function (m) { m.visible = true; }); o.sun.visible = true; o.halo.visible = true;
+      setPalette(LVL[c.i].pal);
+      setTitle(CON_NAMES[2], 'rise', 'Созвездие'); setCap(N.outro, N.fact);
+      veilGo('iris', 0, 1.0, '#000', 50, 52, 1); c.mood = 1;
+    },
+    update: function (c, dt, t, loud) {
+      var T0 = c.t, o = X.lion, g = conGroups[2], U = g.userData, i, ne = U.edges.length, m, d, v = tmpV3;
+      g.rotation.y = Math.sin(T0 * 0.25) * 0.1; g.updateMatrixWorld(true);
+      U.warm = smooth(ph(T0, 4.5, 6.5));
+      // линии «бьют» в такт: каждая сопровождается ударом
+      drawEdges(g, c, T0, 2.2, 0.3, 0.35, loud, 0, 0.09);
+      for (i = 0; i < ne; i++) { if (T0 >= 2.2 + i * 0.3 && once(c, 'd' + i) && loud) { V(120, AC ? AC.currentTime : 0, 0.25, 0.2, { f1: 55, lp: 300 }); shake = Math.max(shake, 0.12); } }
+      // кристаллы вокруг; после рыка их отбрасывает ударной волной
+      for (i = 0; i < o.shards.length; i++) {
+        m = o.shards[i]; d = m.userData;
+        var push = 26 * easeOut(ph(T0, 5.4, 7.8)) * (0.4 + hr(i) * 0.8);
+        rotY(d.dir, T0 * 0.05 * (1 + d.sp * 2), v).multiplyScalar(d.R + push);
+        m.position.set(STAGE.x + v.x, STAGE.y + v.y, STAGE.z + v.z); m.rotation.set(T0 * (0.3 + d.sp), T0 * (0.5 - d.sp * 0.7), i);
+      }
+      // главная звезда Лев-Регул разгорается как солнце
+      conStarWorld(g, 0, tmpV);
+      var rx = tmpV.x, ry = tmpV.y, rz = tmpV.z, sun = easeOut(ph(T0, 5.4, 7.4));
+      o.sun.position.set(rx, ry, rz); o.sun.scale.setScalar(6 + 15 * sun + 1.5 * Math.sin(T0 * 3)); o.sun.material.opacity = smooth(ph(T0, 5.2, 5.7)) * (0.6 + 0.2 * Math.sin(T0 * 3)) * (1 - 0.3 * ph(T0, 9, 13));
+      o.halo.position.set(rx, ry, rz - 2); o.halo.scale.setScalar(34 * sun + 4); o.halo.material.opacity = 0.3 * smooth(ph(T0, 5.3, 6.3)) * (1 - ph(T0, 8, 12));
+      ringAt(0, T0 - 5.4, 1.7, 40, 0xffd98a, rx, ry, rz); ringAt(1, T0 - 5.6, 1.7, 58, 0xffffff, rx, ry, rz); ringAt(2, T0 - 5.85, 1.7, 80, 0xff9ac8, rx, ry, rz);
+      if (T0 >= 5.4 && once(c, 'roar')) { U.flash = 1.5; shake = 0.9; flashW(); if (loud) { sfxBoom(); sfxSwell(50, 3.5); burst(rx, ry, rz, C_GOLD, 120, 26, 0, 0.8); burst(rx, ry, rz, C_PINK, 60, 16, 0, 0.9); } }
+      if (T0 >= 4.9 && once(c, 'rs') && loud) sfxRiser(0.6);
+      // герой влетает слева; над ним загорается золотая корона
+      var u = smooth(ph(T0, 6.8, 9.4)), hx = lerp(-34, 3.5, u), hy = STAGE.y + lerp(-20, -15, u) + Math.sin(u * Math.PI) * 5, hz = STAGE.z + lerp(8, 3, u);
+      var boost = smooth(ph(T0, 9.4, 10.4)); heroSet(heroP, hx, hy, hz, hS(), lerp(0.8, 0.25, u), 0, lerp(-0.3, 0, u)); updHero(heroP, t, boost);
+      var cr = easeBack(ph(T0, 9.6, 10.6)); o.crown.visible = cr > 0.01; o.crown.position.set(hx, hy + hS() * 1.15, hz); o.crown.scale.setScalar(Math.max(0.001, hS() * 0.95 * cr)); o.crown.rotation.y = T0 * 1.4;
+      for (i = 0; i < 7; i++) { var ang = i / 7 * 6.2832 + T0 * 2; o.crownS[i].position.set(Math.cos(ang), Math.sin(T0 * 3 + i) * 0.12, Math.sin(ang)); }
+      if (T0 >= 9.6 && once(c, 'crown') && loud) { sfxStar(); burst(hx, hy + 3, hz, C_GOLD, 40, 8, 0, 1.2); }
+      if (T0 >= 7.4 && once(c, 'title')) { cf('te', true); cf('t1', true); }
+      if (T0 >= 10.4 && once(c, 'cap')) cf('t2', true);
+      // концовка: «диафрагма» закрывается на Регуле
+      if (T0 >= 12.5 && once(c, 'iris')) { screenPct(tmpV.set(rx, ry, rz), tmpV2); veilGo('iris', 1, 1.1, '#000', tmpV2.x, tmpV2.y); }
+      conUpd(g, t, dt); levelEnd(c, CINES.lion.dur, true);
+    },
+    cam: function (c, P, Lk, xo) {
+      var T0 = c.t, D0 = fitDist(26, 22, 0.8, 0.6, 50), roar = smooth(ph(T0, 5.2, 6.6)), relax = smooth(ph(T0, 6.8, 12.5));
+      var fov = lerp(lerp(50, 92, roar), 58, relax), tanR = Math.tan(50 * Math.PI / 360) / Math.tan(fov * Math.PI / 360);   // зум Хичкока: расстояние ~ 1/tan(fov/2)
+      var d = T0 < 5.2 ? lerp(D0 * 3.4, D0, smooth(ph(T0, 0, 5.2))) : D0 * tanR * lerp(1, 1.12, relax);
+      var az = lerp(-0.5, 0.35, smooth(ph(T0, 0, 13))), el = 0.06 + 0.08 * Math.sin(T0 * 0.3);
+      Lk.set(STAGE.x - 1, STAGE.y - 2 - 1.5 * smooth(ph(T0, 6.5, 9.5)), STAGE.z);
+      P.set(Lk.x + Math.sin(az) * Math.cos(el) * d, Lk.y + Math.sin(el) * d, Lk.z + Math.cos(az) * Math.cos(el) * d);
+      xo.fov = fov; xo.roll = Math.sin(T0 * 0.5) * 0.02 * ph(T0, 5, 6) * (1 - relax);
+    }
+  };
+
+  // =====================================================================
+  //   ОБЩИЕ ПОМОЩНИКИ ДЛЯ СЦЕН 4-6
+  // =====================================================================
+  var cineAz = 0;                                      // куда сейчас смотрит камера финала (туманности поворачиваются вслед)
+  function lightStar(g, c, k, loud, ci, vol) {         // зажечь одну звезду созвездия (с колокольчиком и искрами)
+    var s = g.userData.stars[k]; if (s.lit) return;
+    s.lit = true; s.tgt = 1; s.pop = 1;
+    if (loud) { chime(ci, vol); conStarWorld(g, k, tmpV); burst(tmpV.x, tmpV.y, tmpV.z, C_GOLD, 12, 7, 0, 1.3); }
+  }
+  function mkLines(n) {                                // n отрезков (позиции и цвета пишем сами)
+    var pos = new Float32Array(n * 6), col = new Float32Array(n * 6), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    l.frustumCulled = false; l.visible = false; scene.add(l); cineObjs.push(l);
+    return { l: l, pos: pos, col: col, n: n, g: g };
+  }
+  function setLn(o, i, x1, y1, z1, x2, y2, z2, r, g, b) {
+    var j = i * 6; o.pos[j] = x1; o.pos[j + 1] = y1; o.pos[j + 2] = z1; o.pos[j + 3] = x2; o.pos[j + 4] = y2; o.pos[j + 5] = z2;
+    o.col[j] = r; o.col[j + 1] = g; o.col[j + 2] = b; o.col[j + 3] = r; o.col[j + 4] = g; o.col[j + 5] = b;
+  }
+  function lnDone(o, cnt) { o.g.attributes.position.needsUpdate = true; o.g.attributes.color.needsUpdate = true; o.g.setDrawRange(0, cnt * 2); }
+  var gA = new THREE.Vector3(), gB = new THREE.Vector3(), gC = new THREE.Vector3();
+
+  // =====================================================================
+  //   4. ТИХИЙ ЧАС: сердечко одно на холме, смотрит на звёзды; падают метеоры, по небу плывёт полярное сияние
+  // =====================================================================
+  var MET = [
+    { t: 3.2, s: [-110, 120, -300], d: [0.55, -0.32, 0], v: 130, L: 1.5 }, { t: 5.4, s: [90, 150, -320], d: [-0.5, -0.3, 0], v: 120, L: 1.6 },
+    { t: 7.6, s: [-30, 170, -340], d: [0.25, -0.42, 0], v: 110, L: 1.5 }, { t: 9.6, s: [140, 110, -280], d: [-0.65, -0.22, 0.05], v: 140, L: 1.4 },
+    { t: 11.0, s: [-150, 130, -260], d: [0.7, -0.3, 0], v: 130, L: 1.5 }, { t: 12.9, s: [20, 190, -360], d: [-0.2, -0.5, 0], v: 120, L: 1.7 },
+    { t: 14.2, s: [-70, 150, -300], d: [0.45, -0.25, 0.05], v: 135, L: 1.5 }
+  ];
+  var REST_BIG = { t: 15.6, s: [75, 58, -70], d: [-1, -0.36, 0.2], v: 78, L: 2.7 };
+  function ridgeMesh(w, h, seg, seed, amp, color, y, z) {
+    var g = new THREE.PlaneGeometry(w, h, seg, 1), p = g.attributes.position, i, x;
+    for (i = 0; i < p.count; i++) { x = p.getX(i); if (p.getY(i) > 0) p.setY(i, h / 2 + amp * (Math.sin(x * 0.018 + seed) * 0.5 + Math.sin(x * 0.047 + seed * 2.3) * 0.3 + Math.sin(x * 0.11 + seed * 4) * 0.12)); }
+    var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: color, fog: false })); m.position.set(0, y, z); return reg(m);
+  }
+  function ensureRest() {
+    if (X.rest) return; var o = X.rest = {}, i, j, N = 900;
+    o.sky = mkPts(N, 1.25); o.sb = new Float32Array(N); o.sc = new Float32Array(N * 3);
+    for (i = 0; i < N; i++) {
+      var az = (hr(i) - 0.5) * 3.4, el = 0.03 + Math.pow(hr(i + 7), 0.8) * 1.3, R = 420, w = hr(i + 21);
+      o.sky.pos[i * 3] = R * Math.sin(az) * Math.cos(el); o.sky.pos[i * 3 + 1] = -12 + R * Math.sin(el); o.sky.pos[i * 3 + 2] = -R * Math.cos(az) * Math.cos(el);
+      o.sb[i] = 0.3 + 0.7 * Math.pow(hr(i + 13), 2.2);
+      o.sc[i * 3] = w < 0.2 ? 1 : (w < 0.55 ? 0.82 : 0.96); o.sc[i * 3 + 1] = w < 0.2 ? 0.86 : (w < 0.55 ? 0.9 : 0.96); o.sc[i * 3 + 2] = w < 0.2 ? 0.7 : 1;
+    }
+    o.ridge1 = ridgeMesh(1100, 70, 110, 1.3, 26, 0x0b1534, -18, -320);
+    o.ridge2 = ridgeMesh(900, 60, 90, 4.7, 18, 0x070d24, -20, -200);
+    o.hill = new THREE.Mesh(new THREE.SphereGeometry(100, 40, 16), new THREE.MeshBasicMaterial({ color: 0x02050c, fog: false }));
+    o.hill.scale.set(1.7, 0.13, 1); o.hill.position.set(0, -22.7, -40); reg(o.hill);
+    o.aur = new THREE.Mesh(new THREE.PlaneGeometry(560, 150, 90, 1), new THREE.ShaderMaterial({
+      uniforms: { uT: { value: 0 }, uA: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 vUv; uniform float uT; void main(){ vUv = uv; vec3 p = position; p.y += sin(p.x*0.025 + uT*0.35)*9.0 + sin(p.x*0.06 - uT*0.5)*3.5; p.z += sin(p.x*0.02 + uT*0.2)*30.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+      fragmentShader: 'varying vec2 vUv; uniform float uT; uniform float uA; void main(){ float x = vUv.x, y = vUv.y; float w = sin(x*9.0 + uT*0.35)*0.5 + sin(x*17.0 - uT*0.5)*0.3 + sin(x*4.0 + uT*0.15)*0.4; float band = smoothstep(0.0, 0.22, y) * pow(1.0 - y, 1.7); float ray = 0.55 + 0.45*sin(x*70.0 + w*6.0 + uT*0.8); float a = band * ray * (0.55 + 0.45*w) * uA; vec3 c = mix(vec3(0.15, 1.0, 0.72), vec3(0.6, 0.3, 1.0), clamp(y + w*0.25, 0.0, 1.0)); gl_FragColor = vec4(c * a, a); }'
+    }));
+    o.aur.position.set(0, 82, -300); o.aur.rotation.x = -0.22; reg(o.aur);
+    o.moon = mkSprite(texWhite, 0xe4ecff, 30, 0.95); o.moon.position.set(-130, 72, -330); o.moonH = mkSprite(texWhite, 0x9ab4ff, 150, 0.2); o.moonH.position.set(-130, 72, -331);
+    o.dusk = mkSprite(texViolet, 0x6a6aff, 300, 0.4); o.dusk.scale.set(900, 150, 1); o.dusk.position.set(0, -4, -340);
+    o.dawn = mkSprite(texGold, 0xff9a70, 300, 0); o.dawn.scale.set(900, 140, 1); o.dawn.position.set(0, -6, -330);
+    o.gg = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ map: texPink, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    o.gg.rotation.x = -Math.PI / 2; o.gg.scale.setScalar(15); o.gg.position.set(0, -9.55, -34); reg(o.gg);
+    o.met = mkPts(MET.length * 40, 1.5); o.mh = []; for (i = 0; i < MET.length; i++) o.mh.push(mkSprite(texFlare, 0xffffff, 8, 0));
+    o.big = mkPts(160, 3.4); o.bigH = mkSprite(texFlare, 0xfff0d0, 22, 0);
+    o.motes = mkPts(140, 0.5);
+  }
+  function metPos(m, age, out) { var k = m.v * age, n = Math.hypot(m.d[0], m.d[1], m.d[2]); return out.set(m.s[0] + m.d[0] / n * k, m.s[1] + m.d[1] / n * k, m.s[2] + m.d[2] / n * k); }
+  CINES.rest = {
+    dur: 25.6, skipTo: 22.6, theme: 6,
+    setup: function (c) {
+      ensureFx(); ensureRest();
+      var o = X.rest, N = CONFIG.levels[c.i];
+      [o.sky, o.met, o.big, o.motes].forEach(function (p) { p.pts.visible = true; });
+      [o.ridge1, o.ridge2, o.hill, o.aur, o.moon, o.moonH, o.dusk, o.dawn, o.gg, o.bigH].forEach(function (m) { m.visible = true; });
+      o.mh.forEach(function (s) { s.visible = true; });
+      setPalette(LVL[c.i].pal); cineNeb = 0.28;
+      setTitle(N.name, 'glow', N.sub); setCap(N.outro, '');
+      veilGo('fade', 0, 3.2, '#000', 50, 50, 1); c.mood = 0;
+    },
+    update: function (c, dt, t, loud) {
+      var T0 = c.t, o = X.rest, i, k, m, age, b, pulse = 0, A = smooth(ph(T0, 0, 3.5));
+      // звёзды мерцают
+      for (i = 0; i < 900; i++) {
+        var tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(T0 * (0.7 + hr(i + 11) * 2.2) + i * 1.7)), v = o.sb[i] * tw * A;
+        o.sky.col[i * 3] = v * o.sc[i * 3]; o.sky.col[i * 3 + 1] = v * o.sc[i * 3 + 1]; o.sky.col[i * 3 + 2] = v * o.sc[i * 3 + 2];
+      }
+      o.sky.g.attributes.color.needsUpdate = true;
+      o.aur.material.uniforms.uT.value = T0; o.aur.material.uniforms.uA.value = 0.85 * smooth(ph(T0, 1.5, 6.5)) * (1 - 0.45 * smooth(ph(T0, 17, 24)));
+      o.moon.material.opacity = 0.95 * A; o.moonH.material.opacity = 0.2 * A; o.dusk.material.opacity = 0.4 * A;
+      o.dawn.material.opacity = 0.6 * smooth(ph(T0, 17, 24.5));
+      // метеоры
+      for (k = 0; k < MET.length; k++) {
+        m = MET[k]; age = T0 - m.t;
+        var env = smooth(ph(age, 0, 0.22)) * (1 - smooth(ph(age, m.L - 0.55, m.L))), vis = age >= 0 && age < m.L;
+        if (vis) pulse = Math.max(pulse, smooth(ph(age, 0.15, 0.5)) * (1 - smooth(ph(age, 0.9, 1.7))) * 0.5);
+        metPos(m, Math.max(age, 0), tmpV); o.mh[k].position.copy(tmpV); o.mh[k].material.opacity = vis ? env : 0; o.mh[k].scale.setScalar(5 + 4 * env);
+        for (i = 0; i < 40; i++) {
+          var ak = age - i * 0.012, br = (ak >= 0 && vis) ? Math.pow(1 - i / 40, 1.5) * env : 0;
+          metPos(m, Math.max(ak, 0), tmpW); setPt(o.met, k * 40 + i, tmpW.x, tmpW.y, tmpW.z, br, br * 0.95, br * 0.85);
+        }
+        if (age >= 0 && once(c, 'm' + k) && loud) sfxMeteor();
+      }
+      ptsDone(o.met);
+      // большая падающая звезда: пролетает близко
+      var ba = T0 - REST_BIG.t, bvis = ba >= 0 && ba < REST_BIG.L, benv = smooth(ph(ba, 0, 0.3)) * (1 - smooth(ph(ba, REST_BIG.L - 0.7, REST_BIG.L)));
+      if (bvis) pulse = Math.max(pulse, 1);
+      metPos(REST_BIG, Math.max(ba, 0), tmpV); o.bigH.position.copy(tmpV); o.bigH.material.opacity = bvis ? benv : 0; o.bigH.scale.setScalar(12 + 10 * benv);
+      for (i = 0; i < 160; i++) {
+        var bk = ba - i * 0.0085, bb = (bk >= 0 && bvis) ? Math.pow(1 - i / 160, 1.3) * benv : 0;
+        metPos(REST_BIG, Math.max(bk, 0), tmpW); setPt(o.big, i, tmpW.x + (hr(i) - 0.5) * i * 0.01, tmpW.y + (hr(i + 4) - 0.5) * i * 0.01, tmpW.z, bb, bb * 0.9, bb * 0.7);
+      }
+      ptsDone(o.big);
+      if (ba >= 0 && once(c, 'mb')) { if (loud) { sfxMeteor(); sfxRiser(1.4); } }
+      // сердечко на холме
+      var hx = 0, hz = -34, hy = -9.55 + 2.0 + Math.sin(T0 * 0.9) * 0.2, up = smooth(ph(T0, 5, 11));
+      heroSet(heroP, hx, hy, hz, hS() * 0.6, Math.PI + 0.25 * Math.sin(T0 * 0.3), -0.1 - 0.2 * up, Math.sin(T0 * 0.5) * 0.05);
+      updHero(heroP, t, pulse * 0.9 + 0.1 * Math.sin(T0 * 1.3));
+      o.gg.material.opacity = 0.3 + 0.28 * pulse + 0.05 * Math.sin(T0 * 1.3);
+      // светлячки-пылинки вокруг
+      for (i = 0; i < 140; i++) {
+        var ang = hr(i) * 6.2832 + T0 * 0.12 * (hr(i + 3) - 0.3), rad = 6 + hr(i + 5) * 30, rise = ((T0 * (0.25 + hr(i + 8) * 0.5) + hr(i + 9) * 14) % 14), kk = A * (0.35 + 0.65 * Math.pow(Math.max(0, Math.sin(T0 * (0.8 + hr(i) * 1.6) + i * 3)), 2));
+        setPt(o.motes, i, hx + Math.cos(ang) * rad, -9 + rise, hz + Math.sin(ang) * rad * 0.8 - 4, kk, kk * 0.85, kk * 0.55);
+      }
+      ptsDone(o.motes);
+      ringsOff();
+      // желание: большая звезда пролетела, сердечко посылает вверх искры
+      if (T0 >= 17.3 && once(c, 'wish')) {
+        if (loud) { sfxStar(); sfxSwell(55, 4); sfxCall(); burst(hx, hy + 2, hz, C_PINK, 40, 7, 0, 0.7); burst(hx, hy + 2, hz, C_GOLD, 30, 9, 0, 0.7); }
+        c.mood = 1;
+      }
+      ringAt(0, T0 - 17.3, 2.4, 14, 0xff9ac8, hx, hy, hz); ringAt(1, T0 - 17.8, 2.4, 22, 0xffd9a0, hx, hy, hz); ringAt(2, T0 - 18.3, 2.4, 32, 0xffffff, hx, hy, hz);
+      if (T0 >= 0.3 && once(c, 'wind') && loud) windOn(0.045);
+      if (T0 >= 8.6 && once(c, 'title')) { cf('te', true); cf('t1', true); if (loud) sfxSwell(50, 3.5); }
+      if (T0 >= 18.6 && once(c, 'cap')) cf('t2', true);
+      if (T0 >= CINES.rest.dur - 2.0 && once(c, 'vo')) veilGo('fade', 1, 1.8, '#000');
+      levelEnd(c, CINES.rest.dur, true);
+    },
+    cam: function (c, P, Lk, xo) {
+      var T0 = c.t, u = smooth(ph(T0, 4.5, 15.5)), v = smooth(ph(T0, 15.5, 25)), bump = smooth(ph(T0, 15.2, 16.6)) * (1 - smooth(ph(T0, 17.2, 19.5)));
+      P.set(lerp(-3.5, 3, u) + Math.sin(T0 * 0.3) * 0.6 - 1.5 * v, lerp(-8.6, -3.0, u) + Math.sin(T0 * 0.4) * 0.15, lerp(-4, 10, u) - 4 * v);
+      Lk.set(0, lerp(14, 0.4, u) + 4 * bump, lerp(-90, -34, u));
+      xo.fov = 56 - 3 * v; xo.roll = Math.sin(T0 * 0.22) * 0.012;
+    }
+  };
+
+  // =====================================================================
+  //   5. ЖИРАФ: комета поджигает хвост, свет бежит по телу, жираф кланяется, сердечко съезжает по шее и взлетает
+  // =====================================================================
+  function cometPos(T0, E, out) {                      // комета: красивая дуга слева сверху к хвосту
+    var u = Math.pow(ph(T0, 0.2, 2.3), 1.6), a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, cc = u * u;
+    return out.set((STAGE.x - 75) * a + (STAGE.x - 5) * b + E.x * cc, (STAGE.y + 40) * a + (STAGE.y + 30) * b + E.y * cc, (STAGE.z + 22) * a + (STAGE.z + 16) * b + E.z * cc);
+  }
+  function ensureGiraffe() {
+    if (X.gir) return; var o = X.gir = {};
+    o.comet = mkPts(300, 1.4); o.head = mkSprite(texFlare, 0xffd9a0, 10, 0); o.core = mkSprite(texGold, 0xffffff, 16, 0); o.embers = mkPts(220, 0.7); o.E = new THREE.Vector3();
+  }
+  CINES.giraffe = {
+    dur: 16.2, skipTo: 14.2, theme: 3,
+    setup: function (c) {
+      ensureFx(); ensureGiraffe();
+      var o = X.gir, g = conGroups[3], U = g.userData, N = CONFIG.levels[c.i], i, e, d, root = 8, q = [root], n;
+      conSetup(g, STAGE, 0); U.pose = poseGiraffe; U.bowA = 0; U.thick = 2.6; setPalette(LVL[c.i].pal);
+      // глубина от кончика хвоста: свет растёт по телу как дерево
+      U.depth = []; for (i = 0; i < U.stars.length; i++) U.depth.push(-1); U.depth[root] = 0;
+      while (q.length) { n = q.shift(); U.edges.forEach(function (ed) { var o2 = ed.ia === n ? ed.ib : (ed.ib === n ? ed.ia : -1); if (o2 >= 0 && U.depth[o2] < 0) { U.depth[o2] = U.depth[n] + 1; q.push(o2); } }); }
+      U.edges.forEach(function (ed) { if (U.depth[ed.ia] > U.depth[ed.ib]) { var tt = ed.ia; ed.ia = ed.ib; ed.ib = tt; } ed.d = U.depth[ed.ib]; });
+      o.comet.pts.visible = true; o.head.visible = true; o.core.visible = true; o.embers.pts.visible = true; cineDust.visible = true; cineDust.position.copy(STAGE); cineDust.material.opacity = 0;
+      setTitle(CON_NAMES[3], 'pop', 'Созвездие'); setCap(N.outro, N.fact);
+      veilGo('wipe', 0, 1.3, '#2a0a00', 50, 50, 1); c.mood = 1;
+    },
+    update: function (c, dt, t, loud) {
+      var T0 = c.t, o = X.gir, g = conGroups[3], U = g.userData, i, e, ne = U.edges.length, E = o.E;
+      g.rotation.y = 0.18 * Math.sin(T0 * 0.25) - 0.1; g.rotation.z = Math.sin(T0 * 0.35) * 0.02;
+      var relT = T0 - 9.4;
+      U.bowA = 0.72 * smooth(ph(T0, 5.8, 7.8)) * (T0 < 9.4 ? 1 : 1 - easeOut(ph(T0, 9.4, 10.2))) + (T0 > 10.2 ? 0.07 * Math.sin((T0 - 10.2) * 3.2) * Math.exp(-(T0 - 10.2) * 0.9) : 0);
+      poseGiraffe(U, t); g.updateMatrixWorld(true);
+      conStarWorld(g, 8, E); U.warm = smooth(ph(T0, 3.0, 5.5));
+      // комета
+      var tauE = Math.pow(ph(T0, 0.2, 2.3), 1.6), cv = T0 >= 0.2, fade = 1 - ph(T0, 2.3, 3.5);
+      for (i = 0; i < 300; i++) {
+        var tt = T0 - i * 0.0065, hh = tt >= 0.2 && T0 < 3.6 ? Math.pow(1 - i / 300, 1.5) * (T0 < 2.3 ? 1 : fade) : 0;
+        cometPos(Math.min(Math.max(tt, 0.2), 2.3), E, tmpW);
+        var sc2 = 0.5 + i * 0.022; setPt(o.comet, i, tmpW.x + (hr(i) - 0.5) * sc2, tmpW.y + (hr(i + 7) - 0.5) * sc2, tmpW.z + (hr(i + 13) - 0.5) * sc2, hh, hh * 0.72, hh * 0.38);
+      }
+      ptsDone(o.comet);
+      cometPos(Math.min(Math.max(T0, 0.2), 2.3), E, tmpV); o.head.position.copy(tmpV); o.core.position.copy(tmpV);
+      o.head.material.opacity = cv ? (T0 < 2.3 ? 1 : 1 - ph(T0, 2.3, 2.7)) : 0; o.head.scale.setScalar(9 + 2 * Math.sin(T0 * 18));
+      o.core.material.opacity = o.head.material.opacity * 0.8; o.core.scale.setScalar(16 + 6 * Math.sin(T0 * 9));
+      if (T0 >= 0.3 && once(c, 'w1') && loud) sfxWhoosh(1, 0.2);
+      if (T0 >= 1.1 && once(c, 'r1') && loud) sfxRiser(1.2);
+      if (T0 >= 2.3 && once(c, 'hit')) { U.flash = 1; shake = Math.max(shake, 0.7); if (loud) { sfxBoom(); sfxStar(); burst(E.x, E.y, E.z, C_GOLD, 70, 16, 0, 0.9); burst(E.x, E.y, E.z, C_PINK, 30, 10, 0, 1); } lightStar(g, c, 8, loud, 0, 0.1); }
+      ringAt(0, T0 - 2.3, 1.7, 24, 0xffc27a, E.x, E.y, E.z); ringAt(1, T0 - 2.5, 1.7, 36, 0xffffff, E.x, E.y, E.z);
+      // свет растёт от хвоста по всему телу
+      for (i = 0; i < ne; i++) { e = U.edges[i]; var s0 = 2.3 + e.d * 0.3; e.prog = ph(T0, s0, s0 + 0.5); if (e.prog > 0.85) lightStar(g, c, e.ib, loud, e.d, 0.09); }
+      // угольки поднимаются
+      var EA = smooth(ph(T0, 1, 3));
+      for (i = 0; i < 220; i++) {
+        var kk = EA * (0.3 + 0.7 * Math.pow(Math.max(0, Math.sin(T0 * (1 + hr(i) * 2) + i * 5)), 2));
+        setPt(o.embers, i, STAGE.x + (hr(i) - 0.5) * 70 + Math.sin(T0 * 0.5 + i) * 2, STAGE.y - 18 + ((T0 * (1.5 + hr(i + 5) * 2.5) + hr(i + 9) * 40) % 40), STAGE.z + (hr(i + 3) - 0.5) * 40, kk, kk * 0.55, kk * 0.2);
+      }
+      ptsDone(o.embers); cineDust.rotation.y += dt * 0.1; cineDust.material.opacity = smooth(T0 / 3);
+      // сердечко: прилетает справа, садится на плечо, съезжает по шее, взлетает с петлёй
+      conStarWorld(g, 5, gA); conStarWorld(g, 4, gB); conStarWorld(g, 1, gC);
+      var hx, hy, hz, rz = Math.sin(T0 * 1.1) * 0.1, bo = 0.25, u, s;
+      if (T0 < 7.4) {
+        u = easeOut(ph(T0, 4.6, 7.4));
+        hx = lerp(STAGE.x + 34, gA.x, u); hy = lerp(STAGE.y + 10, gA.y + 1.8, u) + Math.sin(u * Math.PI) * 5 * (1 - u * 0.3); hz = lerp(STAGE.z + 14, gA.z + 1.2, u); bo = 0.2 + 0.4 * u;
+      } else if (T0 < 9.4) {
+        s = smooth(ph(T0, 7.4, 9.4));
+        if (s < 0.5) { u = s * 2; hx = lerp(gA.x, gB.x, u); hy = lerp(gA.y, gB.y, u); hz = lerp(gA.z, gB.z, u); }
+        else { u = s * 2 - 1; hx = lerp(gB.x, gC.x, u); hy = lerp(gB.y, gC.y, u); hz = lerp(gB.z, gC.z, u); }
+        hy += 1.8; hz += 1.2; rz = s * 6.2832; bo = 0.7;
+        if (loud && T0 > 7.5) burst(hx, hy, hz, C_GOLD, 1, 3, 0, 1.4);
+      } else {
+        if (!c.rel) c.rel = { x: gC.x, y: gC.y + 1.8, z: gC.z + 1.2 };
+        u = ph(T0, 9.4, 12.2); s = smooth(u);
+        var Hx = STAGE.x + (portrait ? 6 : 10), Hy = STAGE.y - 3, Hz = STAGE.z + 6;
+        hx = lerp(c.rel.x, Hx, s) + 3 * Math.sin(u * 6.2832) * Math.sin(Math.PI * u); hy = lerp(c.rel.y, Hy, s) + 3 * (1 - Math.cos(u * 6.2832)) * Math.sin(Math.PI * u) + Math.sin(u * Math.PI) * 4; hz = lerp(c.rel.z, Hz, s);
+        rz = s * 12.566; bo = 1 - 0.3 * s;
+        if (u >= 1) { hy += Math.sin((T0 - 12.2) * 1.4) * 0.35; hx += Math.sin((T0 - 12.2) * 0.9) * 0.4; rz = 0.1 * Math.sin(T0 * 1.1); }
+        if (loud && u < 1) burst(hx, hy, hz, C_PINK, 2, 4, 0, 1.2);
+      }
+      heroSet(heroP, hx, hy, hz, hS(), -0.3, 0, rz); updHero(heroP, t, bo);
+      if (T0 >= 9.4 && once(c, 'fling')) { U.flash = 0.8; shake = Math.max(shake, 0.3); if (loud) { sfxWhoosh(1, 0.16); sfxStar(); burst(hx, hy, hz, C_GOLD, 40, 9, 0, 1.2); } }
+      if (T0 >= 6.0 && once(c, 'bow') && loud) sfxPluck(62);
+      if (T0 >= 7.4 && once(c, 'slide') && loud) sfxWhoosh(-1, 0.1);
+      if (T0 >= 4.6 && once(c, 'in') && loud) sfxWhoosh(1, 0.1);
+      if (T0 >= 5.0 && once(c, 'title')) { cf('te', true); cf('t1', true); }
+      if (T0 >= 10.8 && once(c, 'cap')) cf('t2', true);
+      if (T0 >= 14.6 && once(c, 'wipe')) veilGo('wipe', 1, 1.3, '#1a0600');
+      conUpd(g, t, dt); levelEnd(c, CINES.giraffe.dur, true);
+    },
+    cam: function (c, P, Lk, xo) {
+      var T0 = c.t, o = X.gir, D = fitDist(26, 25, 0.82, 0.62, 58), follow = 1 - smooth(ph(T0, 1.4, 3.8));
+      cometPos(Math.min(Math.max(T0, 0.2), 2.3), o.E, tmpV);
+      var cx = lerp(STAGE.x, tmpV.x * 0.8 + STAGE.x * 0.2, follow), cy = lerp(STAGE.y - 1, tmpV.y * 0.8 + (STAGE.y - 1) * 0.2, follow);
+      var slide = smooth(ph(T0, 7.2, 8.4)) * (1 - smooth(ph(T0, 10.4, 12.2)));
+      Lk.set(cx + 2 * slide, cy - 1 * slide, STAGE.z);
+      var az = lerp(0.35, -0.38, smooth(ph(T0, 3.6, 15.5))), el = lerp(-0.06, 0.13, smooth(ph(T0, 3, 12))), d = D * (1 - 0.14 * slide) * lerp(1.05, 1, follow);
+      P.set(STAGE.x + Math.sin(az) * Math.cos(el) * d, STAGE.y - 1 + Math.sin(el) * d, STAGE.z + Math.cos(az) * Math.cos(el) * d);
+      xo.fov = lerp(lerp(58, 72, follow), 54, smooth(ph(T0, 10, 16))); xo.roll = 0.1 * follow * Math.sin(ph(T0, 0.2, 2.8) * Math.PI) - 0.015 * Math.sin(T0 * 0.5);
+    }
+  };
+
+  // =====================================================================
+  //   6. ОРИОН: гроза, молнии «рисуют» созвездие, поднимает руку, сердечко зажигается как фонарь, дальше эффект Хичкока
+  // =====================================================================
+  var BOLTS = [
+    { t: 1.8, k: 4, edges: [4, 5, 8], seed: 11 }, { t: 3.4, k: 1, edges: [2, 9, 6], seed: 23 },
+    { t: 4.6, k: 2, edges: [3, 10, 7], seed: 37 }, { t: 5.6, k: 0, edges: [0, 1], seed: 53 }, { t: 7.7, k: -1, edges: null, seed: 71 }
+  ];
+  function ensureOrion() {
+    if (X.ori) return; var o = X.ori = {}, i;
+    o.boltP = mkPts(260, 2.8); o.boltL = mkLines(48); o.rain = mkLines(240);
+    o.clouds = []; for (i = 0; i < 16; i++) {
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texWhite, color: 0x2a0a22, transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+      s.scale.set(70 + hr(i) * 40, 40 + hr(i + 3) * 24, 1); s.position.set(-90 + hr(i + 5) * 180, 10 + hr(i + 8) * 30, -130 + hr(i + 11) * 70); reg(s); o.clouds.push(s);
+    }
+    o.beam = mkSprite(texGold, 0xffe3a8, 40, 0);
+  }
+  function boltDraw(o, seed, tx, ty, tz, a) {
+    var rn = mulberry(seed), N = 20, i, j, n = 0, np = 0, pts = [], sx = tx + (rn() - 0.5) * 16, sy = ty + 60, sz = tz + (rn() - 0.5) * 8, u;
+    for (i = 0; i <= N; i++) { u = i / N; pts.push([lerp(sx, tx, u) + (rn() - 0.5) * 6 * Math.sin(u * Math.PI) * (1.2 - u * 0.6), lerp(sy, ty, u), lerp(sz, tz, u) + (rn() - 0.5) * 3 * Math.sin(u * Math.PI)]); }
+    function dots(x1, y1, z1, x2, y2, z2, k, br) { for (var q2 = 0; q2 < k && np < 260; q2++) { var w = q2 / k; setPt(o.boltP, np++, lerp(x1, x2, w), lerp(y1, y2, w), lerp(z1, z2, w), br * 0.9, br * 0.85, br); } }
+    for (i = 0; i < N; i++) { setLn(o.boltL, n++, pts[i][0], pts[i][1], pts[i][2], pts[i + 1][0], pts[i + 1][1], pts[i + 1][2], a * 0.9, a * 0.85, a); dots(pts[i][0], pts[i][1], pts[i][2], pts[i + 1][0], pts[i + 1][1], pts[i + 1][2], 8, a); }
+    for (j = 0; j < 3; j++) {
+      var bi = 4 + ((rn() * 12) | 0), bp = pts[bi], dx = (rn() - 0.5) * 14, dy = -(6 + rn() * 10), cx = bp[0], cy = bp[1], cz = bp[2];
+      for (i = 0; i < 7; i++) { var nx = cx + dx / 7 + (rn() - 0.5) * 3, ny = cy + dy / 7, nz = cz + (rn() - 0.5) * 1.5; setLn(o.boltL, n++, cx, cy, cz, nx, ny, nz, a * 0.5, a * 0.45, a * 0.6); dots(cx, cy, cz, nx, ny, nz, 3, a * 0.5); cx = nx; cy = ny; cz = nz; }
+    }
+    for (i = np; i < 260; i++) setPt(o.boltP, i, 0, 0, 0, 0, 0, 0);
+    lnDone(o.boltL, n); ptsDone(o.boltP);
+  }
+  CINES.orion = {
+    dur: 15.0, skipTo: 13.2, theme: 4,
+    setup: function (c) {
+      ensureFx(); ensureOrion();
+      var o = X.ori, g = conGroups[4], U = g.userData, N = CONFIG.levels[c.i];
+      conSetup(g, STAGE, 0); U.pose = poseOrion; U.armA = 0; U.thick = 2.5; U.stars.forEach(function (s) { s.tgt = 0.16; });
+      o.boltP.pts.visible = true; o.boltL.l.visible = true; o.rain.l.visible = true; o.clouds.forEach(function (s) { s.visible = true; }); o.beam.visible = true;
+      setPalette(LVL[c.i].pal); cineNeb = 0.4;
+      setTitle(CON_NAMES[4], 'flick', 'Созвездие'); setCap(N.outro, N.fact);
+      veilGo('iris', 0, 0.9, '#000', 50, 40, 1); c.mood = 2;
+    },
+    update: function (c, dt, t, loud) {
+      var T0 = c.t, o = X.ori, g = conGroups[4], U = g.userData, i, j, b, e, fl = 0, active = -1;
+      g.rotation.y = 0.14 * Math.sin(T0 * 0.3); g.rotation.z = Math.sin(T0 * 0.5) * 0.02;
+      U.armA = 1.45 * smooth(ph(T0, 6.8, 8.8)); U.warm = smooth(ph(T0, 6.4, 8.6));
+      poseOrion(U, t); g.updateMatrixWorld(true);
+      for (b = 0; b < BOLTS.length; b++) {
+        var bt = BOLTS[b], age = T0 - bt.t;
+        if (bt.edges) for (j = 0; j < bt.edges.length; j++) { e = U.edges[bt.edges[j]]; var s0 = bt.t + 0.1 + j * 0.06; e.prog = ph(T0, s0, s0 + 0.3); litEdgeStars(g, c, e, loud, b * 3 + j, 0.1); }
+        if (bt.k >= 0 && age >= 0) lightStar(g, c, bt.k, loud, b * 2, 0.12);
+        if (age >= 0 && age < 0.38) {
+          var a = age < 0.09 ? 1 : (age < 0.15 ? 0.2 : (age < 0.24 ? 0.95 : 0.5 * (1 - ph(age, 0.24, 0.38))));
+          fl = Math.max(fl, a); active = b;
+          if (bt.k >= 0) conStarWorld(g, bt.k, tmpV); else tmpV.set(STAGE.x - 46, STAGE.y + 8, STAGE.z - 50);
+          boltDraw(o, bt.seed, tmpV.x, tmpV.y, tmpV.z, a);
+        }
+        if (age >= 0 && once(c, 'b' + b)) { U.flash = bt.k >= 0 ? 0.9 : 0.2; if (bt.k >= 0) { shake = Math.max(shake, 0.5); if (loud) { flashW(); sfxCrackle(); } } }
+        if (age >= 0.45 && once(c, 'th' + b) && loud) sfxThunder();
+      }
+      if (active < 0) { lnDone(o.boltL, 0); for (i = 0; i < 260; i++) setPt(o.boltP, i, 0, 0, 0, 0, 0, 0); ptsDone(o.boltP); }
+      // облака подсвечиваются вспышками и расходятся
+      var clear = smooth(ph(T0, 9, 12.5));
+      for (i = 0; i < o.clouds.length; i++) {
+        var cl = o.clouds[i]; cl.position.x += dt * (1 + i % 3) * 0.6; if (cl.position.x > 100) cl.position.x -= 200;
+        cl.material.color.setRGB(0.16 + fl * 0.6, 0.04 + fl * 0.4, 0.13 + fl * 0.55); cl.material.opacity = 0.62 - 0.5 * clear;
+      }
+      // дождь вокруг камеры
+      var RA = (1 - smooth(ph(T0, 8.6, 11))) * smooth(ph(T0, 0, 1.2)), cp = camera.position;
+      for (i = 0; i < 240; i++) {
+        var rx = cp.x + (hr(i) - 0.5) * 90, rz = cp.z - 12 - hr(i + 5) * 70, ry = cp.y + 40 - ((T0 * (45 + hr(i + 2) * 30) + hr(i + 9) * 100) % 80), rb = RA * (0.25 + 0.5 * hr(i + 7));
+        setLn(o.rain, i, rx, ry, rz, rx - 0.7, ry + 3.4, rz, rb * 0.55, rb * 0.6, rb);
+      }
+      lnDone(o.rain, 240);
+      // руки и фонарь: сердечко влетает снизу и садится на поднятую руку
+      conStarWorld(g, 10, gA);
+      var u = easeOut(ph(T0, 7.0, 9.0)), hx = lerp(STAGE.x - 28, gA.x + 0.4, u), hy = lerp(STAGE.y - 14, gA.y + 2.6, u) + Math.sin(u * Math.PI) * 5, hz = lerp(STAGE.z + 20, gA.z + 0.6, u);
+      if (u >= 1) { hy += Math.sin((T0 - 9) * 1.5) * 0.3; hx += Math.sin((T0 - 9) * 1.1) * 0.25; }
+      var bo = smooth(ph(T0, 8.6, 9.6)) * (1 - 0.3 * smooth(ph(T0, 11, 14)));
+      heroSet(heroP, hx, hy, hz, hS() * 0.95, -0.25, 0, lerp(-0.5, 0, u)); updHero(heroP, t, 0.2 + bo);
+      o.beam.position.set(hx, hy, hz - 1); o.beam.scale.setScalar(10 + 22 * bo + 2 * Math.sin(T0 * 6)); o.beam.material.opacity = 0.7 * bo;
+      if (loud && u > 0 && u < 1) burst(hx, hy, hz, C_PINK, 2, 4, 0, 1.4);
+      if (T0 >= 9.0 && once(c, 'lamp')) { U.flash = 1.2; if (loud) { sfxStar(); sfxSwell(48, 4); burst(hx, hy, hz, C_GOLD, 80, 14, 0, 0.9); burst(hx, hy, hz, C_PINK, 40, 9, 0, 1); } }
+      ringAt(0, T0 - 9.0, 1.8, 30, 0xffe3a8, hx, hy, hz); ringAt(1, T0 - 9.3, 1.8, 46, 0xff9ac8, hx, hy, hz);
+      if (T0 >= 6.8 && once(c, 'arm') && loud) sfxWhoosh(1, 0.12);
+      if (T0 >= 6.2 && once(c, 'title')) { cf('te', true); cf('t1', true); }
+      if (T0 >= 10.4 && once(c, 'cap')) cf('t2', true);
+      if (T0 >= 8.0 && once(c, 'calm')) c.mood = 1;
+      if (T0 >= 13.6 && once(c, 'wo')) veilGo('fade', 1, 0.7, '#ffffff');
+      conUpd(g, t, dt); levelEnd(c, CINES.orion.dur, true);
+    },
+    cam: function (c, P, Lk, xo) {
+      var T0 = c.t, D0 = fitDist(30, 26, 0.84, 0.66, 56), dz = smooth(ph(T0, 8.6, 13.6)), fov = lerp(56, 28, dz), ratio = Math.tan(56 * Math.PI / 360) / Math.tan(fov * Math.PI / 360);
+      var d = D0 * ratio * (1 + 0.06 * Math.sin(T0 * 0.4)), az = 0.32 * Math.sin(T0 * 0.35) - 0.1 * dz, el = 0.05 + 0.07 * Math.sin(T0 * 0.27), sh = (1 - dz) * 0.14;
+      Lk.set(STAGE.x + 0.5, STAGE.y - 1.5 + 2 * dz, STAGE.z);
+      P.set(Lk.x + Math.sin(az) * Math.cos(el) * d + Math.sin(T0 * 17) * sh * 0.5, Lk.y + Math.sin(el) * d + Math.sin(T0 * 13 + 1) * sh * 0.5, Lk.z + Math.cos(az) * Math.cos(el) * d);
+      xo.fov = fov; xo.roll = (0.07 * Math.sin(T0 * 0.8) + 0.05 * Math.sin(T0 * 2.3)) * (1 - dz);
+    }
+  };
+
+  // =====================================================================
+  //   7. ФИНАЛ: «монтаж» из шести созвездий, из звёздной пыли собирается большое сердце,
+  //      от него отрывается синяя искра и становится синим сердцем. Два сердца встречаются, танцуют и уходят вдаль вместе. «Конец»
+  // =====================================================================
+  var FA_M0 = 1.4, FA_MW = 2.0, FA_T1 = FA_M0 + 6 * FA_MW;                                // монтаж; дальше время T считается от FA_T1
+  var FA_GATH = 0.3, FA_POP = 4.4, FA_BORN = 5.8, FA_MEET = 11.6, FA_TOUCH = 12.8, FA_GO = 17.2, FA_END = 24.0, FA_PANEL = 27.6;
+  var BH_Y = 11;
+  var FFw = new THREE.Vector3(), FRt = new THREE.Vector3(), fP = new THREE.Vector3(), fL = new THREE.Vector3(), fH = new THREE.Vector3(), fB = new THREE.Vector3(), fM = new THREE.Vector3(), fR = new THREE.Vector3(), fS = new THREE.Vector3(), fS2 = new THREE.Vector3(), fF = { a: 0, turn: 0 };
+  var bz0 = new THREE.Vector3(), bz1 = new THREE.Vector3(), bz2 = new THREE.Vector3();
+  function finalR() { return portrait ? 72 : 54; }
+  function finalPush() { return portrait ? 10 : 22; }
+  function fBasis() { var a = 5 * A60; FFw.set(Math.sin(a), 0, -Math.cos(a)); FRt.set(Math.cos(a), 0, Math.sin(a)); }
+  function fAt(f, r, y, out) { return out.set(RC.x + FFw.x * f + FRt.x * r, RC.y + y, RC.z + FFw.z * f + FRt.z * r); }
+  function fHF() { return finalPush() + 26; }
+  function fBF() { return finalPush() + (portrait ? 78 : 64); }
+  function fMS() { return portrait ? 0.7 : 0.6; }                   // размер сердечка во время «монтажа»
+  function fAS() { return portrait ? 1.7 : 2.1; }                  // размер сердечек, когда они встречаются
+  // камера «монтажа»: стоит почти в центре кольца созвездий, плавно поворачивается и подъезжает к каждому
+  function finalMontage(T0, P, Lk, F) {
+    var R = finalR(), PUSH = finalPush(), tt = Math.max(0, T0 - FA_M0), kk = Math.min(5, Math.floor(tt / FA_MW)), fr = Math.min(tt - kk * FA_MW, FA_MW);
+    var turn = kk >= 5 ? 0 : smooth((fr - (FA_MW - 0.7)) / 0.7), a = (kk + turn) * A60, pe = easeOut(fr / (FA_MW - 0.5)), push = PUSH * (0.15 + 0.85 * pe) * (1 - 0.85 * turn);
+    var hy = lerp(kk % 2 ? 4 : -3, (kk + 1) % 2 ? 4 : -3, turn);
+    P.set(RC.x + Math.sin(a) * push, RC.y + 0.5 + Math.sin(T0 * 0.8) * 0.2, RC.z - Math.cos(a) * push);
+    Lk.set(RC.x + Math.sin(a) * R, RC.y + hy - (portrait ? 0 : 6), RC.z - Math.cos(a) * R);   // в ландшафте поднимаем созвездие в кадре, чтобы подпись не пряталась под чёрной полосой
+    F.a = a; F.turn = turn; return F;
+  }
+  function heroMont(T0, a, P, out) {                   // сердечко летит перед камерой
+    var s = Math.sin(a), c = Math.cos(a), sw = 1.7 + Math.sin(T0 * 1.1) * 0.5;
+    return out.set(P.x + s * 11 + c * sw, P.y - 2.0 + Math.sin(T0 * 1.7) * 0.25, P.z - c * 11 + s * sw);
+  }
+  function pairCenter(T, out) {
+    var hf = fHF(), u = ph(T, FA_TOUCH, FA_GO), PF = Math.max(0, T - FA_GO), f = hf + 1.7 * PF + 0.75 * PF * PF;
+    return fAt(f, 0, -0.6 + 1.2 * Math.sin(Math.PI * u) - 0.04 * (f - hf), out);
+  }
+  function pairPos(T, who, out) {                      // who: 0 — розовое, 1 — синее. Сходятся, кружатся (полтора оборота), потом уходят вдаль
+    var u = ph(T, FA_TOUCH, FA_GO), tauG = Math.max(0, T - FA_GO), rho, th, r, y, fo;
+    if (T < FA_TOUCH) rho = 3.3 - 1.8 * smooth(ph(T, FA_MEET, FA_TOUCH)); else rho = 1.5 + 1.7 * Math.sin(Math.PI * u);
+    th = Math.PI + 3 * Math.PI * smooth(u) + who * Math.PI;
+    r = rho * Math.cos(th); y = 0.45 * rho * Math.sin(th) + 0.45 * Math.sin(tauG * 2.2 + who * Math.PI) * Math.min(1, tauG); fo = 0.9 * rho * Math.sin(th);
+    pairCenter(T, out);
+    out.x += FRt.x * r + FFw.x * fo; out.z += FRt.z * r + FFw.z * fo; out.y += y;
+    return out;
+  }
+  function pinkPos(T, out) {
+    var u = smooth(ph(T, 0.2, 3.4));
+    pairPos(T, 0, out);
+    if (u < 1) { fAt(finalPush(), 0, 0.5 + Math.sin((T + FA_T1) * 0.8) * 0.2, fS2); heroMont(T + FA_T1, 5 * A60, fS2, fS); out.lerpVectors(fS, out, u); }
+    return out;
+  }
+  function bluePos(T, out) {                           // синее сердце: от большого сердца дугой вниз к розовому
+    if (T >= FA_MEET) return pairPos(T, 1, out);
+    var p = smooth(ph(T, FA_BORN, FA_MEET)), hf = fHF(), a = (1 - p) * (1 - p), b = 2 * (1 - p) * p, cc = p * p;
+    fAt(fBF() - 11, BH_Y - 1, 0, bz0); fAt(hf + 18, 10, 8, bz1); pairPos(FA_MEET, 1, bz2);
+    return out.set(bz0.x * a + bz1.x * b + bz2.x * cc, bz0.y * a + bz1.y * b + bz2.y * cc, bz0.z * a + bz1.z * b + bz2.z * cc);
+  }
+  function ensureFinal() {
+    if (X.fin) return; var o = X.fin = {};
+    o.rp = mkPts(90, 1.0); o.rb = mkPts(90, 1.0); o.th = mkPts(70, 0.8); o.bGlow = mkSprite(texCyan, 0xffffff, 6, 0);
+  }
+  CINES.final = {
+    dur: FA_T1 + FA_PANEL, skipTo: FA_T1 + 22.4, theme: 5,
+    setup: function (c) {
+      ensureFx(); ensureFinal(); fBasis();
+      var o = X.fin, k, g, U, R = finalR(), a;
+      for (k = 0; k < 6; k++) {
+        g = conGroups[k]; U = g.userData; a = k * A60;
+        g.visible = true; g.scale.setScalar(1); g.position.set(RC.x + Math.sin(a) * R, RC.y + (k % 2 ? 4 : -3), RC.z - Math.cos(a) * R); g.rotation.set(0, -a, 0); g.renderOrder = 0;
+        U.warm = 1; U.alpha = 0; U.labelA = 0; U.thick = 2.6; U.flash = 0; U.pose = k === 5 ? poseDragon : null;
+        U.stars.forEach(function (s) { s.tgt = 0.2; s.on = 0.2; s.lit = false; s.pop = 0; s.pos.copy(s.base); }); U.edges.forEach(function (e) { e.prog = 0; });
+      }
+      bigHeart.visible = true; bhDust.visible = false; bhLight.intensity = 0; bhParts.scale.setScalar(0.001); bhSpin.scale.setScalar(0.001);
+      fAt(fBF(), 0, BH_Y, bigHeart.position); bigHeart.rotation.set(0, -5 * A60, 0); bigHeart.scale.setScalar(portrait ? 1.3 : 1.9); bigHeart.updateMatrixWorld(true);
+      bhDust.material.size = 0.75; bhSpark.material.size = 1.8; heartBoost = 0; hbT = 0;
+      o.rp.pts.visible = true; o.rb.pts.visible = true; o.th.pts.visible = true; o.bGlow.visible = true;
+      setPalette(LVL[c.i].pal); setTitle('', 'track', ''); setCap('', '');
+      veilGo('iris', 0, 2.2, '#000', 50, 62, 1); c.mood = 1;
+    },
+    update: function (c, dt, t, loud) {
+      var T0 = c.t, T = T0 - FA_T1, o = X.fin, i, k, g, U, e, a5 = 5 * A60, bs = bigHeart.position;
+      fBasis();
+      // ---------- созвездия: каждое по очереди загорается, потом гаснет — звёздная пыль летит собирать большое сердце ----------
+      var fadeC = T0 < FA_T1 ? 1 : 1 - smooth(ph(T, 0.2, 4.5));
+      for (k = 0; k < 6; k++) {
+        g = conGroups[k]; U = g.userData;
+        var ws = FA_M0 + k * FA_MW, ne = U.edges.length, st = Math.min(0.12, 0.9 / ne);
+        U.alpha = smooth(T0 / 1.0) * fadeC; U.labelA = smooth((T0 - ws - 0.2) / 0.5); U.warm = 1;
+        g.rotation.z = Math.sin(T0 * 0.4 + k) * 0.03;
+        for (i = 0; i < ne; i++) { e = U.edges[i]; e.prog = clamp((T0 - (ws + 0.1 + i * st)) / 0.3, 0, 1); litEdgeStars(g, c, e, loud, k + (i % 3), 0.07); }
+        g.visible = U.alpha > 0.01; if (g.visible) conUpd(g, t, dt);
+        if (k < 5 && T0 >= ws + FA_MW - 0.7 && once(c, 'w' + k) && loud) sfxWhoosh(1, 0.1);
+      }
+      // ---------- герои ----------
+      var pb = 0.25 + 0.5 * smooth(ph(T, FA_MEET - 1.5, FA_MEET)) * (1 - smooth(ph(T, FA_TOUCH, FA_TOUCH + 0.4))) + 0.9 * smooth(ph(T, FA_TOUCH - 0.3, FA_TOUCH + 0.2)) * (1 - smooth(ph(T, FA_TOUCH + 0.5, FA_TOUCH + 3.2)));
+      if (T0 < FA_T1) {
+        finalMontage(T0, fP, fL, fF); heroMont(T0, fF.a, fP, fH);
+        heroSet(heroP, fH.x, fH.y, fH.z, fMS() * easeBack(ph(T0, 0.2, 1.3)), -fF.a, 0, -Math.sin(fF.turn * Math.PI) * 0.5); updHero(heroP, t, 0.3);
+        if (loud && T0 > 0.4) burst(fH.x, fH.y, fH.z, T0 % 0.2 < 0.1 ? C_PINK : C_GOLD, 1, 1.5, 0, 2);
+        heroB.group.visible = false;
+      } else {
+        pinkPos(T, fH);
+        heroSet(heroP, fH.x, fH.y, fH.z, lerp(fMS(), fAS(), smooth(ph(T, 0.2, 3.4))), -a5 + Math.sin(T0 * 0.7) * 0.3, 0, 0.1 * Math.sin(T0 * 1.1)); updHero(heroP, t, pb);
+        if (T >= FA_BORN) {
+          bluePos(T, fB);
+          heroSet(heroB, fB.x, fB.y, fB.z, fAS() * (0.55 + 0.45 * smooth(ph(T, FA_BORN, FA_MEET))) * easeBack(ph(T, FA_BORN, FA_BORN + 1.0)) * 1.02, -a5 - Math.sin(T0 * 0.7) * 0.3, 0, -0.1 * Math.sin(T0 * 1.1)); updHero(heroB, t, pb);
+          if (loud && T < FA_GO + 5) burst(fB.x, fB.y, fB.z, C_CY, 1, 1.5, 0, 2);
+        } else heroB.group.visible = false;
+        if (loud && T < FA_GO + 5) burst(fH.x, fH.y, fH.z, C_PINK, 1, 1.5, 0, 2);
+      }
+      // ---------- световые ленты за сердцами и нить между ними ----------
+      var showR = T > 0.5;
+      o.rp.pts.visible = showR; o.rb.pts.visible = showR && T > FA_BORN; o.th.pts.visible = showR && T > FA_TOUCH - 0.3;
+      if (showR) {
+        for (i = 0; i < 90; i++) {
+          var Tk = T - i * 0.05, bk = Tk > 0.3 ? Math.pow(1 - i / 90, 1.7) * 0.9 : 0;
+          pinkPos(Math.max(Tk, 0.3), fR); setPt(o.rp, i, fR.x + (hr(i) - 0.5) * 0.25, fR.y + (hr(i + 5) - 0.5) * 0.25, fR.z, bk, bk * 0.5, bk * 0.75);
+          bk = Tk > FA_BORN ? Math.pow(1 - i / 90, 1.7) * 0.9 : 0;
+          bluePos(Math.max(Tk, FA_BORN), fR); setPt(o.rb, i, fR.x + (hr(i + 9) - 0.5) * 0.25, fR.y + (hr(i + 13) - 0.5) * 0.25, fR.z, bk * 0.5, bk * 0.8, bk);
+        }
+        ptsDone(o.rp); ptsDone(o.rb);
+        if (T > FA_TOUCH - 0.3) {
+          var ta = smooth(ph(T, FA_TOUCH - 0.2, FA_TOUCH + 0.8)) * (1 - smooth(ph(T, FA_END, FA_END + 2.5)));
+          for (i = 0; i < 70; i++) {
+            var w = i / 69, wob = Math.sin(w * Math.PI) * 0.55 * Math.sin(T0 * 5 + w * 9), tk = ta * (0.55 + 0.45 * Math.sin(T0 * 8 + i));
+            setPt(o.th, i, lerp(fH.x, fB.x, w), lerp(fH.y, fB.y, w) + wob, lerp(fH.z, fB.z, w), tk * lerp(1, 0.5, w), tk * lerp(0.55, 0.8, w), tk * lerp(0.8, 1, w));
+          }
+          ptsDone(o.th);
+        }
+      }
+      // ---------- синяя искра у большого сердца ----------
+      fAt(fBF() - 11, BH_Y - 1, 0, fS);
+      var gl = smooth(ph(T, 3.4, FA_BORN)) * (1 - smooth(ph(T, FA_BORN, FA_BORN + 1.4)));
+      o.bGlow.position.copy(fS); o.bGlow.material.opacity = gl; o.bGlow.scale.setScalar(3 + 12 * smooth(ph(T, 3.4, FA_BORN)));
+      // ---------- большое сердце ----------
+      var gt = T - FA_GATH;
+      if (gt > 0) {
+        if (once(c, 'gather')) {
+          bhDust.visible = true; bigHeart.updateMatrixWorld(true);
+          for (i = 0; i < BHN; i++) {
+            var gk = conGroups[(Math.random() * 6) | 0], sj = (Math.random() * gk.userData.stars.length) | 0; conStarWorld(gk, sj, tmpV); bigHeart.worldToLocal(tmpV);
+            bhStart[i * 3] = tmpV.x + rnd(-2, 2); bhStart[i * 3 + 1] = tmpV.y + rnd(-2, 2); bhStart[i * 3 + 2] = tmpV.z + rnd(-2, 2);
+          }
+          if (loud) { sweep(120, 900, 3.4, 0.1, 'sine'); sfxRiser(3.4); }
+        }
+        if (gt < 4.4) {
+          var arr = bhDust.geometry.attributes.position.array;
+          for (i = 0; i < BHN; i++) {
+            var pp = smooth((gt - bhDelay[i]) / 2.4), sw = Math.sin(pp * Math.PI), i3 = i * 3;
+            arr[i3] = lerp(bhStart[i3], bhEnd[i3], pp) + bhSw[i3] * sw; arr[i3 + 1] = lerp(bhStart[i3 + 1], bhEnd[i3 + 1], pp) + bhSw[i3 + 1] * sw; arr[i3 + 2] = lerp(bhStart[i3 + 2], bhEnd[i3 + 2], pp) + bhSw[i3 + 2] * sw;
+          }
+          bhDust.geometry.attributes.position.needsUpdate = true;
+        }
+      }
+      var beat = 0.055 * Math.pow(Math.max(0, Math.sin(t * 5.9)), 10) + 0.032 * Math.pow(Math.max(0, Math.sin(t * 5.9 - 1.3)), 10);
+      heartBoost = Math.max(0, heartBoost - dt * 0.45);
+      if (T >= FA_POP) {
+        if (once(c, 'pop')) { heartBoost = 1; shake = Math.max(shake, 0.3); c.mood = 2; if (loud) { sfxBoom(); sfxSwell(48, 4.5); flashW(); burst(bs.x, bs.y, bs.z, C_PINK, 200, 30, 0, 0.5); burst(bs.x, bs.y, bs.z, C_GOLD, 140, 22, 0, 0.55); } }
+        var base = Math.max(0.001, easeBack((T - FA_POP) / 1.3));
+        bhParts.scale.setScalar(base); bhSpin.scale.setScalar(base * (1 + beat * 0.8 + heartBoost * 0.18));
+        bhSpin.rotation.y = Math.sin(t * 0.5) * 0.35 + heartBoost * Math.sin(t * 6) * 0.15; bhDustHold.rotation.y = bhSpin.rotation.y * 0.6;
+        bhSpark.rotation.y -= dt * 0.1; bhSpark.material.opacity = 0.65 + 0.35 * Math.sin(t * 3) + heartBoost;
+        bhShell.material.opacity = 0.1 + heartBoost * 0.3;
+        bhCore.material.emissive.setRGB(0.33 + beat * 3 + heartBoost * 0.6, 0.04 + heartBoost * 0.2, 0.2 + beat * 1.2);
+        bhHalo1.material.opacity = 0.5 + beat * 3 + heartBoost * 0.6; bhHalo2.material.opacity = 0.4 + beat * 2.5 + heartBoost * 0.5;
+        bhLight.intensity = (1.0 + beat * 8 + heartBoost * 2) * 1.3;
+        for (i = 0; i < bhRings.length; i++) bhRings[i].rotation.y += dt * bhRings[i].userData.w * 3;
+        bhMini.rotation.y += dt * 0.35;
+        hbT += dt; if (hbT > 1.06 && T > FA_POP + 0.6 && loud && T < FA_END) { hbT = 0; beat2(); }
+      }
+      bhLight.position.copy(camera.position); bhLight.position.y += 6;
+      ringAt(0, T - FA_POP, 2.2, 36, 0xff9ac8, bs.x, bs.y, bs.z); ringAt(1, T - FA_POP - 0.25, 2.2, 52, 0xffd9a0, bs.x, bs.y, bs.z);
+      // ---------- события ----------
+      if (T >= FA_BORN - 0.4 && once(c, 'call') && loud) sfxCall();
+      if (T >= FA_BORN && once(c, 'born')) { c.mood = 1; if (loud) { sfxStar(); burst(fS.x, fS.y, fS.z, C_CY, 50, 9, 0, 1); } }
+      ringAt(2, T - FA_BORN, 1.6, 10, 0x9ad8ff, fS.x, fS.y, fS.z);
+      pairCenter(FA_TOUCH, fM);
+      if (T >= FA_TOUCH && once(c, 'touch')) {
+        heartBoost = 1; shake = Math.max(shake, 0.5); c.mood = 2;
+        if (loud) {
+          flashW(); sfxBoom(); sfxSwell(52, 5.5); burst(fM.x, fM.y, fM.z, C_PINK, 90, 14, 0, 0.8); burst(fM.x, fM.y, fM.z, C_CY, 90, 14, 0, 0.8);
+          for (var q2 = 0; q2 < 8; q2++) (function (n) { setTimeout(function () { if (state === 'cine' || state === 'finale') chime(n + 2, 0.12); }, n * 110); })(q2);
+        }
+      }
+      ringAt(3, T - FA_TOUCH, 1.9, 9, 0xff9ac8, fM.x, fM.y, fM.z); ringAt(4, T - FA_TOUCH - 0.15, 1.9, 14, 0x9ad8ff, fM.x, fM.y, fM.z); ringAt(5, T - FA_TOUCH - 0.3, 1.9, 21, 0xffffff, fM.x, fM.y, fM.z);
+      if (T >= FA_GO && once(c, 'go')) { c.mood = 1; if (loud) { sfxWhoosh(1, 0.16); sfxPluck(72); } }
+      if (T >= FA_END && once(c, 'end')) { c.mood = 0; setTitle('Конец', 'track', ''); cf('te', false); cf('t1', true); cf('ec', true); }
+      if (T >= FA_PANEL && once(c, 'panel')) {
+        state = 'finale'; showPanel('finale'); $('bars').classList.remove('on'); $('skip').classList.remove('on'); $('cine').classList.remove('t1', 't2', 'ec');
+        $('fTitle').textContent = CONFIG.finalTitle; $('fText').textContent = ''; $('fSign').textContent = CONFIG.finalSign; $('fSign').classList.remove('vis'); $('fBtns').classList.remove('vis');
+        save.done[NL - 1] = true; persist();
+        var n = 0, txt = CONFIG.finalText; clearTimeout(finTypeTimer);
+        (function typeIt() { $('fText').textContent = txt.slice(0, n++); if (n <= txt.length) finTypeTimer = setTimeout(typeIt, 45); else { $('fSign').classList.add('vis'); $('fBtns').classList.add('vis'); } })();
+      }
+    },
+    cam: function (c, P, Lk, xo) {
+      var T0 = c.t, T = T0 - FA_T1; fBasis();
+      if (T0 < FA_T1) { finalMontage(T0, P, Lk, fF); cineAz = fF.a; xo.fov = 58; xo.roll = -Math.sin(fF.turn * Math.PI) * 0.05; return; }
+      var PUSH = finalPush(), R = finalR(), hf = fHF(), cf = PUSH - 6 * smooth(ph(T, 0.5, 11)), d = hf - cf;
+      var phi = 0.28 * Math.sin(Math.PI * smooth(ph(T, FA_TOUCH - 1.0, FA_GO + 4.5)));
+      var cy = 0.5 + Math.sin(T0 * 0.8) * 0.2 * (1 - smooth(ph(T, 0, 3))) + 2.6 * smooth(ph(T, 2, 12)) + 3.5 * smooth(ph(T, FA_GO, FA_END));
+      fAt(hf - d * Math.cos(phi), d * Math.sin(phi), cy, P);
+      // куда смотрим: от созвездия к паре, потом провожаем пару вдаль и чуть поднимаем взгляд к большому сердцу
+      fAt(R, 0, 4, fS); pairCenter(Math.min(T, FA_END + 4), fM); fAt(hf, 0, -0.6, fL); fL.lerp(fM, 0.5);
+      fL.y += 1.4 * smooth(ph(T, FA_GO, FA_END)) + 5 * smooth(ph(T, FA_GO + 1, FA_END));
+      Lk.lerpVectors(fS, fL, smooth(ph(T, 0, 3.5)));
+      Lk.y = lerp(Lk.y, P.y + 0.3 + 3 * smooth(ph(T, FA_GO, FA_END)), smooth(ph(T, 0, 3.5)));
+      xo.fov = 52 + 8 * smooth(ph(T, FA_GO, FA_END)); xo.roll = 0.015 * Math.sin(T0 * 0.4);
+      cineAz = 5 * A60 - phi * 0.5;
+    }
+  };
+
+  // =====================================================================
+  //   КАРТА УРОВНЕЙ
+  // =====================================================================
+  var NODE_POS = [[28, 90], [72, 77], [28, 64], [72, 51], [28, 38], [72, 25], [28, 8]];   // зигзаг: слева–справа, финальное сердце снова слева (подпись справа, не налезает на соседей)
+  function renderMap() {
+    var area = $('mapArea'), i, a, b, my, svg = '<svg viewBox="0 0 100 100" preserveAspectRatio="none">';
+    area.className = area.clientHeight && area.clientHeight < 430 ? 'cmp' : '';        // низкая карта: у пройденных уровней прячем название созвездия, чтобы подписи не слипались
+    for (i = 0; i < NL - 1; i++) {
+      a = NODE_POS[i]; b = NODE_POS[i + 1]; my = (a[1] + b[1]) / 2;
+      svg += '<path class="seg' + (isDone(i) ? ' lit' : '') + '" d="M' + a[0] + ' ' + a[1] + ' C' + a[0] + ' ' + my + ' ' + b[0] + ' ' + my + ' ' + b[0] + ' ' + b[1] + '"/>';
+    }
+    area.innerHTML = svg + '</svg>';
+    var cur = -1; for (i = 0; i < NL; i++) if (isOpen(i) && !isDone(i)) { cur = i; break; }
+    for (i = 0; i < NL; i++) {
+      var w = document.createElement('div'); w.className = 'nw'; w.style.left = NODE_POS[i][0] + '%'; w.style.top = NODE_POS[i][1] + '%';
+      var btn = document.createElement('button'), last = i === NL - 1, stt = isDone(i) ? 'done' : (i === cur ? 'cur' : (isOpen(i) ? 'cur' : 'lock'));
+      btn.className = 'node ' + stt + (last ? ' heart' : '') + (i === mapSel ? ' sel' : '');
+      btn.textContent = last ? '♥' : (LVL[i].rest ? '☾' : (isDone(i) ? '★' : (isOpen(i) ? String(LVL[i].g + 1) : '·')));
+      (function (k) { btn.onclick = function () { sfxUI(); mapSel = k; renderMap(); }; })(i);
+      var lab = document.createElement('div'), side = NODE_POS[i][0] < 50 ? 'r' : 'l';
+      lab.className = 'nl ' + side + (isDone(i) && save.best[i] ? ' tri' : '');
+      var conName = CONFIG.levels[i].con || 'привал';
+      lab.innerHTML = CONFIG.levels[i].name + '<small>' + (isDone(i) ? conName : (isOpen(i) ? 'открыто' : 'закрыто')) + '</small>' + (isDone(i) && save.best[i] ? '<small class="sc">рекорд ' + save.best[i] + '</small>' : '');
+      w.appendChild(btn); w.appendChild(lab); area.appendChild(w);
+    }
+    var c = CONFIG.levels[mapSel];
+    $('mcT').textContent = (mapSel === NL - 1 ? 'Финал · ' : (LVL[mapSel].rest ? '' : (LVL[mapSel].g + 1) + '. ')) + c.name;
+    $('mcP').textContent = !isOpen(mapSel) ? 'Сначала пройди предыдущий уровень' : (isDone(mapSel) && c.outro ? c.outro : c.intro);
+    $('mcGo').disabled = !isOpen(mapSel);
+    $('mcGo').textContent = LVL[mapSel].rest ? (isDone(mapSel) ? 'Смотреть ещё раз' : 'Смотреть') : (isDone(mapSel) ? 'Пройти ещё раз' : 'Лететь');
+  }
+  window.addEventListener('resize', function () { if (state === 'map') renderMap(); });
+  function openMap(sel) {
+    leaveCine(); state = 'map'; hudOff(); player.visible = false; veilGo('fade', 0, 0.7, '#000');
+    if (sel === undefined) { sel = 0; for (var i = 0; i < NL; i++) if (isOpen(i) && !isDone(i)) { sel = i; break; } if (isDone(NL - 1)) sel = NL - 1; }
+    mapSel = sel; renderMap(); showPanel('map'); setPalette(LVL[0].pal);
+  }
+
+  // ---------- кнопки ----------
+  $('bStart').onclick = function () { initAudio(); sfxUI(); openMap(); };
+  $('mcGo').onclick = function () { initAudio(); sfxUI(); startLevel(mapSel); };
+  $('bAgain').onclick = function () { initAudio(); sfxUI(); startLevel(lvl); };
+  $('bMapO').onclick = function () { openMap(lvl); };
+  $('bMapW').onclick = function () { openMap(Math.min(lvl + 1, NL - 1)); };
+  $('bMapF').onclick = function () { openMap(NL - 1); };
+  $('bNext').onclick = function () { initAudio(); sfxUI(); startLevel(Math.min(lvl + 1, NL - 1)); };
+
+  // =====================================================================
+  //   УПРАВЛЕНИЕ
+  // =====================================================================
+  var keys = {}, dragId = null, lastX = 0, lastY = 0, downX = 0, downY = 0, downT = 0, lastTapT = 0;
+  window.addEventListener('keydown', function (e) {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key.indexOf('Arrow') === 0 || e.key === ' ') e.preventDefault();
+    if (e.key === ' ' || e.key === 'Shift') dash();
+  });
+  window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+  window.addEventListener('pointerdown', function (e) {
+    if (state !== 'play') return;
+    if (e.pointerType === 'mouse') { if (e.button === 0) dash(); return; }
+    if (dragId === null) { dragId = e.pointerId; lastX = downX = e.clientX; lastY = downY = e.clientY; downT = performance.now(); }
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (state !== 'play') return;
+    if (e.pointerType === 'mouse') {
+      tx = clamp((e.clientX / W - 0.5) * 2 * BX * 1.1, -BX, BX); ty = clamp(-(e.clientY / H - 0.5) * 2 * BY * 1.1, -BY, BY);
+    } else if (e.pointerId === dragId) {
+      tx = clamp(tx + (e.clientX - lastX) * (2 * BX) / (W * 0.62), -BX, BX); ty = clamp(ty - (e.clientY - lastY) * (2 * BY) / (H * 0.5), -BY, BY);
+      lastX = e.clientX; lastY = e.clientY;
+    }
+  });
+  function endDrag(e) {
+    if (e.pointerId !== dragId) return;
+    dragId = null;
+    var now = performance.now();
+    if (e.type === 'pointerup' && now - downT < 260 && Math.hypot(e.clientX - downX, e.clientY - downY) < 16) {
+      if (now - lastTapT < 340) { dash(); lastTapT = 0; } else lastTapT = now;
+    }
+  }
+  window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  $('dash').addEventListener('pointerdown', function (e) { e.stopPropagation(); dash(); });
+
+  // =====================================================================
+  //   ГЛАВНЫЙ ЦИКЛ
+  // =====================================================================
+  var last = 0, hudT = 0, camP = new THREE.Vector3(), camL = new THREE.Vector3(), cinP = new THREE.Vector3(), cinL = new THREE.Vector3();
+
+  function update(dt, t) {
+    // палитра неба
+    var pk = 1 - Math.exp(-dt * 1.3), pkey;
+    for (pkey in palCur) palCur[pkey].lerp(palTgt[pkey], pk);
+    scene.background.copy(palCur.bg); scene.fog.color.copy(palCur.bg);
+    nebBoost += ((cineOn ? cineNeb : 1) - nebBoost) * Math.min(1, dt * 1.2);
+    nebulae.forEach(function (n, i) { n.material.color.copy(i % 2 ? palCur.b : palCur.a); n.material.opacity = n.userData.base * nebBoost; });
+    ringMat.color.copy(palCur.ring); crysEdgeMat.color.copy(palCur.edge);
+
+    var inCine = !!cine && (state === 'cine' || state === 'win' || state === 'finale');
+    nebGroup.rotation.y = inCine ? -cineAz : 0;
+
+    // скорость
+    var targetSpeed;
+    if (state === 'play') {
+      if (phase === 'run') targetSpeed = lerp(L().spd[0], L().spd[1], clamp(lvlDist / (L().len * LEN_MUL), 0, 1));
+      else if (phase === 'boss') targetSpeed = L().spd[1] * 0.8;
+      else targetSpeed = L().spd[1] * 0.6;
+    } else targetSpeed = state === 'over' ? 5 : (inCine ? 4 : 13);
+    speed += (targetSpeed - speed) * Math.min(1, dt * 2);
+    dm += ((dashT > 0 ? 1.9 : 1) - dm) * Math.min(1, dt * 9);
+    var sp = speed * dm;
+
+    // ----- ход игры -----
+    if (state === 'play') {
+      dist += sp * dt; score += sp * dt * 0.08;
+      if (keys['arrowleft'] || keys['a']) tx -= dt * 9; if (keys['arrowright'] || keys['d']) tx += dt * 9;
+      if (keys['arrowup'] || keys['w']) ty += dt * 9; if (keys['arrowdown'] || keys['s']) ty -= dt * 9;
+      tx = clamp(tx, -BX, BX); ty = clamp(ty, -BY, BY);
+      if (inv > 0) { inv -= dt; player.visible = inv <= 0 || dashT > 0 || (Math.floor(t * 16) % 2 === 0); }
+      if (dashT > 0) dashT -= dt; if (dashCD > 0) dashCD -= dt;
+      if (magnetT > 0) { magnetT -= dt; if (magnetT <= 0) renderChips(); }
+      hudT += dt; if (hudT > 0.12) { hudT = 0; renderScore(); if (magnetT > 0) renderChips(); }
+      music();
+      if (phase === 'run') {
+        lvlDist += sp * dt; diff = (L().g + clamp(lvlDist / (L().len * LEN_MUL), 0, 1)) / 5 * 0.9;
+        $('progFill').style.width = (clamp(lvlDist / (L().len * LEN_MUL), 0, 1) * 100).toFixed(1) + '%';
+        nextIn -= sp * dt; if (nextIn <= 0 && lvlDist < L().len * LEN_MUL - 80) spawnPattern();
+        if (L().comet) { cometT -= dt; if (cometT <= 0) { spawnComet(); cometT = rnd(L().comet[0], L().comet[1]); } }
+        if (lvlDist >= L().len * LEN_MUL) enterBoss();
+      } else if (phase === 'boss') {
+        bossT += dt; diff = L().g / 5 * 0.6;
+        if (waveSpawned < bossWaves) { if (bossT > 2.8) { nextIn -= sp * dt; if (nextIn <= 0) spawnBossWave(); } }
+        var passed = 0; for (var w = 0; w < wavePass.length; w++) if (wavePass[w] <= dist) passed++;
+        bossHP = 1 - passed / bossWaves; $('progFill').style.width = (bossHP * 100).toFixed(1) + '%';
+        if (waveSpawned >= bossWaves && passed >= bossWaves) bossDefeat();
+      } else if (phase === 'clear') {
+        clearT += dt;
+        if (clearT > 1.3 && clearT - dt <= 1.3) veilGo('fade', 1, 0.8, '#000');
+        if (clearT > 2.15) startCine(L().cine, lvl);
+      }
+    } else if (dashT > 0) dashT -= dt;
+
+    // кнопка рывка
+    var dp = dashCD > 0 ? (1 - dashCD / DASH_CD) * 100 : 100;
+    $('dash').style.setProperty('--p', dp.toFixed(0)); $('dash').classList.toggle('rdy', dashCD <= 0);
+
+    // ----- сердечко игрока -----
+    var k = 1 - Math.exp(-dt * 13), ox = px;
+    px += (tx - px) * k; py += (ty - py) * k;
+    var vx = (px - ox) / Math.max(dt, 0.001);
+    if (!inCine) {
+      player.position.set(px, py + Math.sin(t * 2.4) * 0.12, 0);
+      player.rotation.z = clamp(-vx * 0.05, -0.5, 0.5); player.rotation.x = clamp((ty - py) * 0.12, -0.4, 0.4); player.rotation.y = Math.sin(t * 1.7) * 0.25;
+      player.scale.setScalar(1);
+      updHero(heroP, t, dashT > 0 ? 1 : 0);
+    }
+    shieldMesh.visible = shield && state === 'play'; if (shield) shieldMesh.scale.setScalar(1 + 0.05 * Math.sin(t * 5));
+    magRing.visible = magnetT > 0 && state === 'play'; if (magnetT > 0) { magRing.rotation.x = t * 1.3; magRing.rotation.y = t * 0.9; }
+    if (state === 'play') burst(player.position.x, player.position.y + 0.05, player.position.z + 0.2, dashT > 0 ? C_GOLD : C_PINK, dashT > 0 ? 3 : 1, dashT > 0 ? 3 : 0.8, 0.12, 1.8);
+
+    // ----- объекты -----
+    var active = state === 'play' && (phase === 'run' || phase === 'boss' || phase === 'clear');
+    for (var i = live.length - 1; i >= 0; i--) {
+      var o = live[i], d = o.userData, ty0 = d.type;
+      d.t += dt;
+      d.z += (sp + d.zx) * dt;
+      if (d.mov) {
+        var m = d.mov;
+        if (m.k === 'sx') d.x = m.cx + Math.sin(d.t * m.f + m.ph) * m.a;
+        else if (m.k === 'sy') d.y = m.cy + Math.sin(d.t * m.f + m.ph) * m.a;
+        else { var ang = m.a0 + d.t * m.w; d.x = m.cx + Math.cos(ang) * m.L; d.y = m.cy + Math.sin(ang) * m.L; }
+      }
+      if (d.vx || d.vy) { d.x += d.vx * dt; d.y += d.vy * dt; }
+      if (ty0 === 'heart' && magnetT > 0 && d.z > -48 && d.z < 3) {
+        var mk = 1 - Math.exp(-dt * (1.5 + (1 - clamp(-d.z / 48, 0, 1)) * 5)); d.x += (px - d.x) * mk; d.y += (py - d.y) * mk;
+      }
+      o.position.set(d.x, d.y + (ty0 === 'heart' ? Math.sin(d.t * 3) * 0.15 : 0), d.z);
+      if (ty0 === 'heart') o.rotation.y += dt * 2.4;
+      else if (ty0 === 'star') { o.rotation.y += dt * 2.2; o.rotation.z = Math.sin(d.t * 2) * 0.3; }
+      else if (ty0 === 'crystal') { d.body.rotation.x += dt * 0.5; d.body.rotation.y += dt * 0.7; }
+      else if (ty0 === 'magnet') { d.body.rotation.y += dt * 2; d.body.rotation.z += dt * 0.6; }
+      else if (ty0 === 'laser') {
+        if (!d.armed && d.z > -55) { d.armed = true; sfxLaserWarn(); }
+        var ax = d.orient === 'h' ? 'y' : 'x';
+        if (d.armed) { d.core.visible = true; d.core.material.opacity = 1; d.halo.material.opacity = 0.45 + 0.2 * Math.sin(d.t * 40); d.core.scale[ax] = 0.3; }
+        else { d.core.visible = Math.sin(d.t * 22) > 0; d.core.material.opacity = 0.3; d.core.scale[ax] = 0.08; d.halo.material.opacity = 0.12; }
+      }
+      else if (ty0 === 'comet') {
+        var vz = sp + d.zx;
+        for (var tr = 0; tr < d.trail.length; tr++) d.trail[tr].position.set(-d.vx * 0.05 * (tr + 1), -d.vy * 0.05 * (tr + 1), -vz * 0.05 * (tr + 1));
+      }
+      if (active && d.z > -3 && d.z < 3) {
+        var dx = d.x - px, dy = d.y - py, hit = false, rr, dz = d.z;
+        if (ty0 === 'laser') {
+          if (d.armed && Math.abs(dz) < 0.9) hit = (d.orient === 'h' ? Math.abs(dy) : Math.abs(dx)) < 0.3 + 0.46;
+        } else {
+          rr = ty0 === 'crystal' ? 0.46 + d.r * 0.85 : 0.46 + d.r;
+          hit = dx * dx + dy * dy + dz * dz < rr * rr;
+        }
+        if (hit) {
+          if (ty0 === 'crystal' || ty0 === 'laser' || ty0 === 'comet') { if (inv <= 0) hurt(o, ty0 === 'laser'); }
+          else { collect(o); continue; }
+          if (ty0 !== 'laser' && !o.userData.on) continue;
+        }
+      }
+      if (d.z > 12) { if (ty0 === 'heart') combo = 0; release(o); }
+    }
+
+    // ----- фон -----
+    var sl = sp * 0.07 + 0.6, hd, p, j;
+    if (streaks.visible) {
+      for (j = 0; j < SN; j++) {
+        hd = sHead[j]; hd.z += sp * dt * 1.15;
+        if (hd.z > 12) { var an = Math.random() * 6.2832, rd = 4 + Math.random() * 16; hd.x = Math.cos(an) * rd * 1.15; hd.y = Math.sin(an) * rd * 0.8; hd.z = -150 - Math.random() * 20; }
+        p = j * 6; sPos[p] = hd.x; sPos[p + 1] = hd.y; sPos[p + 2] = hd.z; sPos[p + 3] = hd.x; sPos[p + 4] = hd.y; sPos[p + 5] = hd.z - sl;
+      }
+      sGeo.attributes.position.needsUpdate = true;
+      for (j = 0; j < rings.length; j++) {
+        var rz = rings[j]; rz.userData.z += sp * dt;
+        if (rz.userData.z > 14) rz.userData.z -= RING_N * RING_GAP;
+        rz.position.z = rz.userData.z;
+      }
+    }
+    skyGroup.rotation.z += dt * 0.012;
+    for (j = 0; j < nebulae.length; j++) nebulae[j].material.rotation += dt * 0.01 * (j % 2 ? -1 : 1);
+    updBursts(dt, sp);
+
+    // ----- босс-созвездие -----
+    if (state === 'play' && (phase === 'boss' || phase === 'clear')) {
+      var bg = conGroups[L().con], BU = bg.userData, bz = lerp(-230, -88, smooth(bossT / 2.8));
+      bg.position.set(Math.sin(t * 0.5) * 1.4, 1.5 + Math.sin(t * 0.7) * 0.8, bz); bg.rotation.y = Math.sin(t * 0.35) * 0.3; bg.rotation.z = Math.sin(t * 0.27) * 0.04;
+      BU.warm = 0; BU.alpha = 1; BU.thick = 2.4;
+      var lit = Math.ceil(bossHP * BU.stars.length - 0.0001), s5;
+      for (j = 0; j < BU.edges.length; j++) BU.edges[j].prog = phase === 'boss' ? clamp((bossT - 0.4 - j * 0.18) / 0.45, 0, 1) : 1;
+      if (phase === 'boss') {
+        for (j = 0; j < BU.stars.length; j++) {
+          s5 = BU.stars[j];
+          var shouldLit = s5.rank < lit; if (bossT < 1.5) shouldLit = true;
+          if (!shouldLit && s5.lit) { s5.lit = false; s5.tgt = 0.12; s5.pop = 1; conStarWorld(bg, j, tmpV); burst(tmpV.x, tmpV.y, tmpV.z, C_CY, 22, 10, 0.3, 1.3); sfxBossHit(j); }
+          else if (shouldLit) s5.tgt = 1;
+        }
+      }
+      updCon(bg, t, dt, camera.position.distanceTo(bg.position));
+    }
+
+    // ----- кат-сцена -----
+    if (inCine) updateCine(dt, t);
+
+    // ----- камера -----
+    shake *= Math.exp(-dt * 4);
+    var fovAdd = clamp((sp - 20) * 0.12, 0, 6) + (dashT > 0 ? 9 : 0);
+    camP.set(px * 0.42, 1.5 + py * 0.36, camZ); camL.set(px * 0.25, py * 0.2 + 0.3, -26);
+    camera.fov = baseFov + fovAdd; cinX.roll = 0;
+    if (inCine) { cinX.fov = 58; cine.S.cam(cine, cinP, cinL, cinX); camP.copy(cinP); camL.copy(cinL); camera.fov = cinX.fov; }
+    camera.updateProjectionMatrix();
+    camera.position.set(camP.x + (Math.random() - 0.5) * shake, camP.y + (Math.random() - 0.5) * shake, camP.z);
+    camera.up.set(0, 1, 0); camera.lookAt(camL);
+    if (cinX.roll) camera.rotateZ(cinX.roll);
+    veilStep(dt);
+  }
+  function frame(ts) {
+    var tNow = ts / 1000, dt = Math.min(0.05, tNow - last); last = tNow;
+    update(dt, tNow);
+    renderer.render(scene, camera);
+    window.requestAnimationFrame(frame);
+  }
+
+  resize(); renderLives(); renderScore();
+  var qlvl = parseInt(q.get('lvl'), 10), qcine = parseInt(q.get('cine'), 10);
+  var qcn = q.get('cine'), qn = -1;                                              // ?cine=N (номер звезды на карте 1-7) или ?cine=ursa|swan|lion|rest|giraffe|orion|final — сразу кат-сцена (для проверки)
+  if (qcn && isNaN(qcine)) LVL.forEach(function (l, k) { if (l.cine === qcn) qn = k; }); else if (qcine >= 1 && qcine <= NL) qn = qcine - 1;
+  if (qn >= 0) { if (LVL[qn].rest) { lvl = qn; veilGo('fade', 0, 0, '#000', 50, 50, 0); } else startLevel(qn); startCine(LVL[qn].cine, qn); }
+  else if (qlvl >= 1 && qlvl <= NL) { startLevel(qlvl - 1); }
+  else if (q.get('map') === '1') { openMap(); }
+  window.requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
